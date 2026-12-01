@@ -1,0 +1,20 @@
+# One queue reader per queue: systemctl start vhp-queuereader@inbound (the instance name is the config_id).
+[Unit]
+Description=VHP queue reader %i
+After=network-online.target mysql.service rabbitmq-server.service tomcat.service
+Wants=network-online.target
+
+[Service]
+User=vhp
+Group=vhp
+UMask=0002
+WorkingDirectory=/opt/queuereader
+EnvironmentFile=/etc/vhp/config-db.env
+ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xmx2g -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:+CrashOnOutOfMemoryError -XX:-OmitStackTraceInFastThrow -jar /opt/queuereader/queuereader.jar %i
+Restart=on-failure
+RestartSec=30
+# When the reader gives up on an exchange it calls System.exit(1024), which the OS reports as status 0 (1024 & 0xFF),
+# so on-failure leaves it stopped for someone to look at rather than retrying forever.
+
+[Install]
+WantedBy=multi-user.target

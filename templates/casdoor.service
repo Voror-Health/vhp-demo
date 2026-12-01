@@ -1,0 +1,17 @@
+[Unit]
+Description=Casdoor (VHP test system)
+After=network-online.target mysql.service
+Wants=network-online.target
+Requires=mysql.service
+
+[Service]
+User=casdoor
+Group=casdoor
+WorkingDirectory=/opt/vhp/casdoor/current
+ExecStart=/opt/vhp/casdoor/current/casdoor
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

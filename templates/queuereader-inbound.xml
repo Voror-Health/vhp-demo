@@ -1,0 +1,14 @@
+<QueueReaderConfiguration>
+    <Queue>VhpInbound-All</Queue>
+    <Pipeline>
+        <PostMessageToLog><EventType>Transform_Start</EventType></PostMessageToLog>
+        <!-- Takes no settings: the shared storage path is the queuereader common_config row (TransformConfig). -->
+        <MessageTransformInbound/>
+        <PostMessageToLog><EventType>Transform_End</EventType></PostMessageToLog>
+        <PostMessageToExchange>
+            <Exchange>VhpProtocol</Exchange>
+            <RoutingHeader>SenderLocalIdentifier</RoutingHeader>
+            <MulticastHeader>BatchIds</MulticastHeader>
+        </PostMessageToExchange>
+    </Pipeline>
+</QueueReaderConfiguration>

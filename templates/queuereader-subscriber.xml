@@ -1,0 +1,8 @@
+<QueueReaderConfiguration>
+    <Queue>VhpSubscriber-All</Queue>
+    <Pipeline>
+        <PostMessageToLog><EventType>Send</EventType></PostMessageToLog>
+        <!-- Compass is filed directly here; the Endeavour sample's trailing PostToRest is left out. -->
+        <PostToSubscriberWebService/>
+    </Pipeline>
+</QueueReaderConfiguration>

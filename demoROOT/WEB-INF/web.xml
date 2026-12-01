@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VHP demo box panel, deployed as Tomcat's ROOT (vhp-demo/install.sh, phase apps). The landing page and the
+     assets are open; everything else needs the demo user (role demo-user, in conf/tomcat-users.xml). -->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <session-config>
+        <session-timeout>30</session-timeout>
+    </session-config>
+
+    <welcome-file-list>
+        <welcome-file>index.html</welcome-file>
+    </welcome-file-list>
+
+    <!-- Open: the landing page (it checks its own access token) and the assets. -->
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Unprotected</web-resource-name>
+            <url-pattern>/demo-landing.jsp</url-pattern>
+            <url-pattern>/assets/*</url-pattern>
+        </web-resource-collection>
+    </security-constraint>
+
+    <!-- Everything else: BASIC authentication as the demo user. -->
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Protected Area</web-resource-name>
+            <url-pattern>/*</url-pattern>
+        </web-resource-collection>
+        <auth-constraint>
+            <role-name>demo-user</role-name>
+        </auth-constraint>
+    </security-constraint>
+
+    <login-config>
+        <auth-method>BASIC</auth-method>
+        <realm-name>voror</realm-name>
+    </login-config>
+
+    <security-role>
+        <role-name>demo-user</role-name>
+    </security-role>
+</web-app>

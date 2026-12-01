@@ -1,0 +1,11 @@
+<QueueReaderConfiguration>
+    <Queue>VhpProtocol-All</Queue>
+    <Pipeline>
+        <RunDataDistributionProtocols/>
+        <PostMessageToExchange>
+            <Exchange>VhpTransform</Exchange>
+            <RoutingHeader>SenderLocalIdentifier</RoutingHeader>
+            <MulticastHeader>TransformBatch</MulticastHeader>
+        </PostMessageToExchange>
+    </Pipeline>
+</QueueReaderConfiguration>

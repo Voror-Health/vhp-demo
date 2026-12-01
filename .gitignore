@@ -1,0 +1,17 @@
+# The dumps in test-db/ (*.sql.zip) ARE committed, through Git LFS (.gitattributes). Other local dump copies aren't.
+*.sql.gz
+*.sql.zst
+*.part-[0-9][0-9][0-9]
+Dev-Reset.sql
+Dev-Populate.sql
+
+# Local settings: copies of the *.example files, edited for one box.
+test-system.env
+reset.env
+
+# Casdoor exports (tools/casdoor-export.sh): client secrets and user details.
+casdoor-export*.json
+
+# misc files/: copies from demo3, kept locally for reference only. The install doesn't use them: its adapted scripts
+# are in templates/sftpreader and templates/queuereader, and the jars come from the releases.
+misc files/

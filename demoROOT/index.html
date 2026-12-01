@@ -1,0 +1,104 @@
+<!DOCTYPE HTML>
+<!--
+	Hypothesis by Pixelarity
+	pixelarity.com | hello@pixelarity.com
+	License: pixelarity.com/license
+
+	VHP demo box (vhp-demo/install.sh, phase apps): served at / behind Tomcat BASIC auth (WEB-INF/web.xml). The values
+	in double braces are filled in by the install. The nesting of #wrapper / #banner below is the original demo page's;
+	the theme's alternating section shades depend on it, so keep it when adding links.
+-->
+<html>
+ <head>
+  <title>Voror Health Technologies Ltd</title>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1, user-scalable=no" name="viewport"/>
+  <script crossorigin="anonymous" src="https://kit.fontawesome.com/5e060efa87.js"></script>
+  <link href="assets/css/main.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <!-- Wrapper -->
+  <div id="wrapper">
+   <!-- Section -->
+   <section class="main alt" id="one">
+    <header class="accent1">
+     <h1>Voror Health Platform</h1>
+     <h2>Demo and Developer Instance</h2>
+     <p>Use the following links to navigate to Voror applications and admin consoles.</p>
+    </header>
+   </section>
+   <div id="wrapper">
+    <!-- Banner -->
+    <section id="banner">
+     <div id="wrapper">
+      <section id="banner">
+       <!-- applications -->
+       <div class="content secondary">
+        <h2>Applications</h2>
+        <div class="inner">
+         <div class="col-12">
+          <div class="box alt" id="staff">
+           <div class="row gtr-50 gtr-uniform">
+            <div class="col-6 col-12-small">
+             <i aria-hidden="true" class="fa-duotone fa-solid fa-desktop fa-4x"></i>
+             <h3><a href="/vhp-dds-ui/" target="_blank">Discovery User Interface</a></h3>
+            </div>
+            <div class="col-6 col-12-small">
+             <i aria-hidden="true" class="fa-duotone fa-solid fa-share-nodes fa-4x"></i>
+             <h3>
+              <a href="/vhp-datasteward/" target="_blank">
+               Data Steward
+               <span style="background:#28a745; color:#fff; font-size:0.7em; padding:2px 6px; border-radius:6px; margin-left:4px;">NEW</span>
+              </a>
+             </h3>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+       </div>
+      </section>
+     </div>
+    </section>
+    <div id="wrapper">
+     <!-- Banner -->
+     <section id="banner">
+      <!-- admin consoles -->
+      <div class="content secondary">
+       <h2>Admin Consoles (Admin Restricted)</h2>
+       <div class="inner">
+        <div class="col-12">
+         <div class="box alt" id="staff">
+          <div class="row gtr-50 gtr-uniform">
+           <div class="col-6 col-12-small">
+            <i aria-hidden="true" class="fa-duotone fa-solid fa-user-check fa-4x"></i>
+            <h3><a href="#" id="casdoorLink" target="_blank">Casdoor Identity and Access Management</a></h3>
+           </div>
+           <div class="col-6 col-12-small">
+            <i aria-hidden="true" class="fa-duotone fa-solid fa-rabbit fa-4x"></i>
+            <h3><a href="#" id="rabbitLink" target="_blank">RabbitMQ Message Broker</a></h3>
+            <p>Sign in as <strong>{{RABBIT_USER}}</strong>, password <strong>{{RABBIT_PASSWORD}}</strong></p>
+           </div>
+          </div>
+         </div>
+        </div>
+       </div>
+      </div>
+     </section>
+    </div>
+   </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="assets/js/jquery.min.js"></script>
+  <script src="assets/js/jquery.dropotron.min.js"></script>
+  <script src="assets/js/jquery.selectorr.min.js"></script>
+  <script src="assets/js/jquery.scrollex.min.js"></script>
+  <script src="assets/js/jquery.scrolly.min.js"></script>
+  <script src="assets/js/browser.min.js"></script>
+  <script src="assets/js/breakpoints.min.js"></script>
+  <script src="assets/js/util.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/misc.js"></script>
+ </body>
+</html>

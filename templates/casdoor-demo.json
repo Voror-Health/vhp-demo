@@ -1,0 +1,32 @@
+{
+  "_comment": [
+    "Populate mode without CASDOOR_EXPORT (README 'Populate mode'): what Casdoor needs beyond the config rows.",
+    "The applications (one per auth row app-name) and the users (every user the rows sign in as) come from the rows;",
+    "this file adds the roles, each application's redirect paths, and any extra people. Every user gets the box's",
+    "demo password; ADMIN in a list means the install's ADMIN_USER.",
+    "The role members are NOT yet checked against demo3: tools/casdoor-export.sh shows demo3's (its roles list)."
+  ],
+  "organization": "voror",
+  "extraUsers": [],
+  "roles": {
+    "vhp_service":        ["svc-sftpreader", "svc-queuereader", "svc-messaging", "svc-dds-ui", "svc-recordviewer",
+                           "sftpreader", "queuereader"],
+    "vhp_messaging_post": ["svc-sftpreader", "sftpreader"],
+    "vhp_messaging_get":  [],
+    "vhp_im_client":      ["svc-queuereader", "queuereader", "demo3user"],
+    "vhp_im_api":         ["ADMIN", "demo3user"],
+    "vhp_im_management":  ["ADMIN"],
+    "vhp_ui_user":        ["ADMIN", "demo3user"],
+    "vhp_ui_admin":       ["ADMIN"],
+    "vhp_record_viewer":  ["ADMIN", "demo3user"]
+  },
+  "redirectPaths": {
+    "datasteward":       ["/vhp-datasteward/callback"],
+    "vhp-dds-ui":        ["/vhp-dds-ui/callback"],
+    "information-model": ["/information-model/"],
+    "record-viewer":     ["/record-viewer/"],
+    "sftpreader":        ["/vhp-sftpreader/"],
+    "demo-site":         ["/"],
+    "vhp-ui":            ["/"]
+  }
+}

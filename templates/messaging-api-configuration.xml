@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- messaging-api / api-configuration. No ValidateSender / ValidateMessageType in PostMessageAsync: they fail every
+     post on this platform (vhp-messaging-api README). -->
+<ApiConfiguration>
+    <GetData><Pipeline><ValidateMessageType/></Pipeline></GetData>
+    <GetDataAsync><Pipeline><ValidateMessageType/></Pipeline></GetDataAsync>
+    <PostMessageAsync>
+        <Pipeline>
+            <OpenEnvelope/>
+            <PostMessageToLog><EventType>Receive</EventType></PostMessageToLog>
+            <DetermineRelevantProtocolIds/>
+            <PostMessageToLog><EventType>Validate</EventType></PostMessageToLog>
+            <PostMessageToExchange>
+                <Exchange>VhpInbound</Exchange>
+                <RoutingHeader>SenderLocalIdentifier</RoutingHeader>
+            </PostMessageToExchange>
+            <ReturnResponseAcknowledgement/>
+        </Pipeline>
+    </PostMessageAsync>
+</ApiConfiguration>
