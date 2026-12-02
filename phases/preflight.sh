@@ -17,7 +17,11 @@ for spec in "$REL_LIBRARIES" "$REL_DATASTEWARD" "$REL_DDS_UI" "$REL_SFTPREADER" 
             "$REL_MESSAGING_API" "$REL_QUEUEREADER"; do
     [[ "$spec" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$ ]] || die "release '$spec' is not owner/repository@tag"
 done
-[ -n "${GITHUB_TOKEN:-}" ] || warn "GITHUB_TOKEN is not set: only public repositories can be downloaded"
+if [ -n "${RELEASES_OFFLINE:-}" ]; then
+    log "RELEASES_OFFLINE: the releases are taken from $DOWNLOADS/<owner_repo>/<tag>/, not downloaded"
+else
+    [ -n "${GITHUB_TOKEN:-}" ] || warn "GITHUB_TOKEN is not set: only public repositories can be downloaded"
+fi
 
 # The data files (README "Data files"). With REL_TEST_DATA they are downloaded in the releases phase instead.
 if [ -z "${REL_TEST_DATA:-}" ]; then

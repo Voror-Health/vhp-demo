@@ -143,6 +143,12 @@ The release workflows in `ci/` produce exactly these files:
 | `REL_DDS_UI` | DDS-UI | `vhp-dds-ui.war`, `*-db.tar.gz` (the `message_formats` config row) |
 | `REL_INFORMATION_MODEL` | InformationModel | `vhp-information-model.war` |
 
+**Without GitHub (`RELEASES_OFFLINE=1`).** The phase then downloads nothing: copy each release's files (the ones
+above, plus its `SHA256SUMS`) into `/opt/vhp/releases/<owner_repo>/<tag>/` first, for example
+`/opt/vhp/releases/Voror-Health_DataSteward/v0.1.0/`. It checks the same file names and checksums. Useful on a box
+with no route to GitHub, or to try builds that haven't been released (make each folder as the release workflow in
+`ci/` would: the files, `<repo>-db.tar.gz` of the database folders, `sha256sum * > SHA256SUMS`).
+
 ## Casdoor
 
 Seeded once from a generated `init_data.json` ([lib/casdoor_init.py](lib/casdoor_init.py)), with

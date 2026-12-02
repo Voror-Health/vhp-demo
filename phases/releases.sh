@@ -16,6 +16,19 @@ download_release() {
     local spec=$1 dir=$2; shift 2
     local repo tag json names name id url loc
     repo=$(release_repo "$spec"); tag=$(release_tag "$spec")
+    if [ -n "${RELEASES_OFFLINE:-}" ]; then
+        # Offline (README "Releases"): the release's files were copied into $dir by hand. Same checks, no download.
+        [ -d "$dir" ] || die "RELEASES_OFFLINE: no folder $dir (copy release $repo@$tag's files there)"
+        names=$(ls -1 "$dir")
+        for pattern in "$@"; do
+            grep -q -x -E "$(sed 's/\./\\./g; s/\*/.*/g' <<<"$pattern")" <<<"$names" \
+                || die "RELEASES_OFFLINE: $dir has no file matching $pattern (it has: $(tr '\n' ' ' <<<"$names"))"
+        done
+        [ -f "$dir/SHA256SUMS" ] || die "RELEASES_OFFLINE: $dir has no SHA256SUMS"
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS) || die "checksum mismatch in $dir"
+        log "  $repo@$tag: $(grep -c . "$dir/SHA256SUMS") file(s) in $dir, checksums match (offline)"
+        return 0
+    fi
     json=$(gh_curl -fsS -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo/releases/tags/$tag") \
         || die "cannot read release $tag of $repo (does it exist, and can GITHUB_TOKEN read it?)"
     install -d "$dir"
