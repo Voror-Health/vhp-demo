@@ -1,0 +1,89 @@
+<style>
+/* VHP sign-in page for Casdoor v4.26 (vhp-demo/lib/casdoor_theme.py writes it into every application's formCss and
+   formCssMobile). Colours and font match vhp-datasteward / vhp-recordviewer: navy #04466b, slate #5a7999, Inter.
+   The class names are Casdoor's (web/src/components/auth/AuthLayout.tsx, pages/auth/LoginPage.tsx); the layout itself
+   is Tailwind utilities, hence the !important. {{BRAND_URL}} is filled in by casdoor_theme.py. */
+@font-face {
+  font-family: "Inter var"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("{{BRAND_URL}}/Inter-roman.var.woff2") format("woff2-variations");
+}
+.login-background {
+  font-family: "Inter var", Inter, "Segoe UI", system-ui, Lato, Helvetica, Arial, sans-serif !important;
+  color: #04466b;
+  background: linear-gradient(180deg, #04466b 0, #0a557f 240px, #eef3f8 240px) !important;
+}
+.dark .login-background { background: linear-gradient(180deg, #04466b 0, #0a557f 240px, #0f1d29 240px) !important; }
+
+/* Language and light/dark buttons sit on the navy band */
+.login-topbar button, .login-topbar [role="combobox"] { color: rgba(255, 255, 255, .85) !important; }
+.login-topbar button:hover, .login-topbar [role="combobox"]:hover { color: #fff !important; background: rgba(255, 255, 255, .12) !important; }
+
+.login-content { padding-top: 3rem !important; }
+.login-content .login-panel {
+  background: #fff !important; color: #04466b !important;
+  border: 0 !important; border-radius: 12px !important; padding: 0 !important;
+  box-shadow: 0 18px 48px rgba(4, 70, 107, .22), 0 2px 6px rgba(4, 70, 107, .12) !important;
+}
+.login-form { padding: 2.5rem 2.75rem 2rem !important; }
+
+/* "Sign in" heading, on the sign-in page only (the forgot-password page uses the same layout) */
+.login-form form:has(.login-button)::before {
+  content: "Sign in"; display: block; margin: 0 0 1.5rem;
+  font-size: 1.6rem; font-weight: 650; letter-spacing: -.01em; color: #04466b;
+}
+.login-logo-box img { max-height: 96px !important; }
+
+/* Side panel (formOffset 4, wide screens): the logo moves there, so the form's own copy goes */
+@media (min-width: 1024px) {
+  .login-panel:has(.side-image) .login-logo-box { display: none !important; }
+}
+.side-image { position: relative; overflow: hidden; }
+.vhp-side {
+  position: relative; box-sizing: border-box; height: 100%; min-height: 460px; padding: 2.75rem 2.5rem 2rem;
+  display: flex; flex-direction: column; color: #fff;
+  background: linear-gradient(160deg, #04466b 0%, #0b5a86 55%, #5a7999 100%);
+}
+.vhp-side::before, .vhp-side::after {
+  content: ""; position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .12); pointer-events: none;
+}
+.vhp-side::before { width: 420px; height: 420px; right: -190px; bottom: -170px; }
+.vhp-side::after { width: 260px; height: 260px; right: -90px; bottom: -70px; background: rgba(255, 255, 255, .04); }
+.vhp-side img { width: 96px; height: 96px; margin: 0 0 1.75rem; }
+.vhp-side h1 { margin: 0 0 .75rem; font-size: 1.9rem; line-height: 1.2; font-weight: 700; color: #fff; }
+.vhp-side p { margin: 0; font-size: .95rem; line-height: 1.55; color: rgba(255, 255, 255, .85); max-width: 20rem; }
+.vhp-side .vhp-side-org {
+  margin-top: auto; padding-top: 2rem; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase;
+  color: rgba(255, 255, 255, .7);
+}
+
+/* Form controls */
+.login-form label { color: #04466b !important; font-weight: 600 !important; }
+.login-form input:not([type="checkbox"]):not([type="radio"]) {
+  border-radius: 6px !important; border-color: #c5d3e0 !important; background: #fff !important; color: #04466b !important;
+}
+.login-form input:not([type="checkbox"]):not([type="radio"]):focus,
+.login-form input:not([type="checkbox"]):not([type="radio"]):focus-visible {
+  outline: none !important; border-color: #5a7999 !important; box-shadow: 0 0 0 3px rgba(90, 121, 153, .28) !important;
+}
+.login-form button.login-button {
+  min-height: 2.75rem !important; border-radius: 6px !important; border: 0 !important;
+  background: #04466b !important; color: #fff !important; font-weight: 600 !important; letter-spacing: .01em;
+}
+.login-form button.login-button:hover { background: #5a7999 !important; }
+.login-form button.login-button:focus-visible { box-shadow: 0 0 0 3px rgba(90, 121, 153, .4) !important; }
+.login-forget-password a, .login-signup-link a { color: #04466b !important; }
+.login-forget-password a:hover, .login-signup-link a:hover { color: #5a7999 !important; }
+.login-form button[role="checkbox"][data-state="checked"] { background: #04466b !important; border-color: #04466b !important; }
+
+#footer { color: #5a7999 !important; }
+.dark #footer { color: #9fb4c8 !important; }
+
+/* Phones: Casdoor drops the card ("bleed"), so drop the band too and keep the page white */
+@media (max-width: 639.98px) {
+  .login-background, .dark .login-background { background: #fff !important; }
+  .login-content { padding-top: .5rem !important; }
+  .login-content .login-panel { box-shadow: none !important; border-radius: 0 !important; }
+  .login-form { padding: 1rem 1.25rem 1.5rem !important; }
+  .login-topbar button, .login-topbar [role="combobox"] { color: #5a7999 !important; }
+}
+</style>

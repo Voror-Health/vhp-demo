@@ -83,6 +83,20 @@ ensure_secret() {
     set -a; . "$SECRETS_FILE"; set +a
 }
 
+# set_secret NAME VALUE: sets NAME in secrets.env (the setup menu), and exports it. Letters, digits and . _ - only.
+set_secret() {
+    [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die "$1: letters, digits and . _ - only"
+    local tmp; tmp=$(mktemp "$SECRETS_FILE.XXXXXX")   # 0600; the value never appears on a command line
+    { grep -v "^$1=" "$SECRETS_FILE" || true; printf '%s=%s\n' "$1" "$2"; } > "$tmp"
+    mv "$tmp" "$SECRETS_FILE"
+    set -a; . "$SECRETS_FILE"; set +a
+}
+
+# The dumps that are not in the bundle: phase releases downloads them (REL_DUMPS), so preflight does not need them.
+DOWNLOADED_DUMPS="reference information_model"
+# True if phase releases will download this data file.
+will_download() { [ -n "${REL_DUMPS:-}" ] && [[ " $DOWNLOADED_DUMPS " == *" $1 "* ]]; }
+
 # /etc/vhp/layout.env: what phase config set up, for phases apps and verify and for the reset tools (lib/baseline.sh).
 # Each line only sets a variable that isn't set yet, so an --env file for the tools still wins.
 LAYOUT_FILE=$VHP_ETC/layout.env
@@ -166,6 +180,23 @@ casdoor_seed() {
     wait_for_http "$CASDOOR_URL/" 30 || die "Casdoor is not reachable through nginx at $CASDOOR_URL"
     sleep 5   # the seed is read at start-up; give it time before taking the file away
     rm -f "$dir/init_data.json"
+    casdoor_theme
+}
+
+# The VHP look for Casdoor's sign-in page (README "Casdoor sign-in page"): the images and font go to /var/www/vhp/vhp-brand
+# (nginx serves them at $CASDOOR_URL/vhp-brand/), lib/casdoor_theme.py writes the CSS, side panel, footer and logos into
+# every application and organisation outside built-in, and Casdoor is restarted so nothing it holds is stale.
+casdoor_theme() {
+    install -d -m 0755 /var/www/vhp/vhp-brand
+    install -m 0644 "$HERE"/templates/casdoor-brand/*.png "$HERE"/templates/casdoor-brand/*.woff2 /var/www/vhp/vhp-brand/
+    python3 "$HERE/lib/casdoor_theme.py" "$CASDOOR_URL/vhp-brand" | mysql_db casdoor \
+        || die "could not write the sign-in page theme into Casdoor's database"
+    systemctl restart casdoor
+    wait_for_http "http://127.0.0.1:8000/api/get-organizations?owner=admin" 180 "200 401" \
+        || { journalctl -u casdoor -n 40 --no-pager; die "Casdoor did not restart after the theme"; }
+    wait_for_http "$CASDOOR_URL/vhp-brand/vhp-logo-navy.png" 30 \
+        || warn "$CASDOOR_URL/vhp-brand/ is not served: the sign-in page has no logo (nginx needs the /vhp-brand/ location from templates/nginx-vhp.conf: re-run phase tls)"
+    log "Casdoor: sign-in page theme applied to $(mysql_value "SELECT COUNT(*) FROM casdoor.application WHERE organization <> 'built-in'") application(s)"
 }
 
 # casdoor_check <client id> <client secret> <user> <password>: a password-grant token through that application must
@@ -180,23 +211,17 @@ casdoor_check() {
 }
 
 # Sets and exports the demo panel's credentials (README "Demo panel"): DEMO_USER / DEMO_PASSWORD (the panel's BASIC
-# login, and a Casdoor user that signs in to the apps with the same password) and RABBIT_USER / RABBIT_PASSWORD.
+# login, a Casdoor user that signs in to the apps, and a RabbitMQ administrator, all with the same password).
 demo_credentials() {
     if [ -n "${POPULATE_SQL:-}" ] && [ -n "${CASDOOR_EXPORT:-}" ]; then
-        DEMO_USER=${DEMO_USER:-demo3user}; DEMO_PASSWORD=$CASDOOR_USER_PASSWORD
+        DEMO_USER=${DEMO_USER:-demouser}; DEMO_PASSWORD=$CASDOOR_USER_PASSWORD
     elif [ -n "${POPULATE_SQL:-}" ]; then
         ensure_secret PW_DEMO 24
-        DEMO_USER=${DEMO_USER:-demo3user}; DEMO_PASSWORD=${DEMO_PASSWORD:-$PW_DEMO}
+        DEMO_USER=${DEMO_USER:-demouser}; DEMO_PASSWORD=${DEMO_PASSWORD:-$PW_DEMO}
     else
         DEMO_USER=${DEMO_USER:-$ADMIN_USER}; DEMO_PASSWORD=$PW_ADMIN_USER
     fi
-    if [ -n "${POPULATE_SQL:-}" ] && [ -f "$VHP_ETC/populate-plan.json" ]; then
-        RABBIT_USER=$(jq -r '.rabbit[0].user // "admin"' "$VHP_ETC/populate-plan.json")
-        RABBIT_PASSWORD=$(jq -r '.rabbit[0].password // ""' "$VHP_ETC/populate-plan.json")
-    else
-        RABBIT_USER=vhp; RABBIT_PASSWORD=$PW_RABBIT
-    fi
-    export DEMO_USER DEMO_PASSWORD RABBIT_USER RABBIT_PASSWORD
+    export DEMO_USER DEMO_PASSWORD
 }
 
 # Waits until a URL answers with one of the given HTTP codes (default 200).

@@ -1,0 +1,14 @@
+[Unit]
+Description=Forward port 3306 of the container's address to MySQL on 127.0.0.1
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+# Until the install has written vhp.cnf (phase mysql), MySQL itself wants port 3306 on every address: wait.
+ExecStartPre=/usr/bin/test -f /etc/mysql/mysql.conf.d/vhp.cnf
+ExecStart=/bin/sh -c 'ip=$(hostname -i | cut -d" " -f1); exec socat TCP4-LISTEN:3306,bind=$ip,fork,reuseaddr TCP4:127.0.0.1:3306'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

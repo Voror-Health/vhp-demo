@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- VHP demo box panel, deployed as Tomcat's ROOT (vhp-demo/install.sh, phase apps). The landing page and the
-     assets are open; everything else needs the demo user (role demo-user, in conf/tomcat-users.xml). -->
+<!-- VHP demo box panel, deployed as Tomcat's ROOT (vhp-demo/install.sh, phase apps). The front page (/)
+     and the assets are open; everything else needs the demo user (role demo-user, in conf/tomcat-users.xml). -->
 <web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
@@ -11,10 +11,10 @@
     </session-config>
 
     <welcome-file-list>
-        <welcome-file>index.html</welcome-file>
+        <welcome-file>demo-landing.jsp</welcome-file>
     </welcome-file-list>
 
-    <!-- Open: the landing page (it checks its own access token) and the assets. -->
+    <!-- Open: the front page (/ is demo-landing.jsp, which shows the demo login) and the assets. -->
     <security-constraint>
         <web-resource-collection>
             <web-resource-name>Unprotected</web-resource-name>

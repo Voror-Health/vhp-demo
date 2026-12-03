@@ -8,6 +8,8 @@ bind-address = 127.0.0.1
 mysqlx = OFF
 # The config schema and the Endeavour dumps create triggers; binary logging would otherwise need SUPER for that.
 log_bin_trust_function_creators = 1
+# The EMIS transform loads its code, location and user files with LOAD DATA LOCAL INFILE.
+local_infile = ON
 # The Endeavour schemas and queries date from MySQL 5.7 (no ONLY_FULL_GROUP_BY, zero dates in old dumps).
 sql_mode = STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
 max_allowed_packet = 256M
@@ -53,6 +55,9 @@ pw_for() {
         echo "CREATE DATABASE IF NOT EXISTS \`$db\` CHARACTER SET utf8mb4;"
         echo "GRANT ALL PRIVILEGES ON \`$db\`.* TO '$user'@'localhost', '$user'@'127.0.0.1';"
     done
+    # Work tables of the EMIS imports (core ConnectionManager.generateTempTableName: tmp.`...`).
+    echo "CREATE DATABASE IF NOT EXISTS tmp CHARACTER SET utf8mb4;"
+    echo "GRANT ALL PRIVILEGES ON tmp.* TO 'vhp_core'@'localhost', 'vhp_core'@'127.0.0.1';"
     # The DDS UI's Config Manager edits config rows as the config user.
     echo "FLUSH PRIVILEGES;"
 } | mysql_root

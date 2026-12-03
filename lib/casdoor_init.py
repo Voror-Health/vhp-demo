@@ -40,7 +40,7 @@ app.update({
     "clientId": env["CASDOOR_CLIENT_ID"], "clientSecret": env["PW_CASDOOR_CLIENT_SECRET"],
     "enablePassword": True, "enableSignUp": False, "providers": [],
     "grantTypes": ["authorization_code", "password", "refresh_token", "client_credentials"],
-    "redirectUris": [app_url + p for p in (
+    "redirectUris": [o + p for o in (app_url, "https://127.0.0.1") for p in (
         "/vhp-datasteward/callback", "/vhp-dds-ui/callback", "/vhp-sftpreader/", "/vhp-information-model/")],
     "tokenFormat": "JWT", "expireInHours": 8,
 })

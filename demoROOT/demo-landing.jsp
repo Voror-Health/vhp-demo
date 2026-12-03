@@ -1,17 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" session="true" %>
-<%
-    // VHP demo box (vhp-demo/install.sh, phase apps): the open front page, reached as
-    // /demo-landing.jsp?access_token=<one of the tokens below>. It shows the demo credentials, which open the panel
-    // (/index.html, Tomcat BASIC auth) and the apps. The values in double braces are filled in by the install.
-    String accessToken = request.getParameter("access_token");
-    String validToken1 = "f5424fb7-da3e-43de-b34c-a3dc8166dad8";
-    String validToken2 = "b7c8d6fb-da5e-44de-a67c-a2fc8266dab9";
-    if (accessToken == null ||
-        (!accessToken.equals(validToken1) && !accessToken.equals(validToken2))) {
-        response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid Token");
-        return;
-    }
-%>
+<%-- VHP demo box (vhp-demo/install.sh, phase apps): the open front page, served at /. It shows the demo login, which
+     opens the panel (/index.html, Tomcat BASIC auth) and the apps. The values in double braces are filled in by the
+     install. --%>
 <!DOCTYPE HTML>
 <!--
 	Hypothesis by Pixelarity

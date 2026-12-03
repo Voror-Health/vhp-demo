@@ -20,19 +20,21 @@ done
 if [ -n "${RELEASES_OFFLINE:-}" ]; then
     log "RELEASES_OFFLINE: the releases are taken from $DOWNLOADS/<owner_repo>/<tag>/, not downloaded"
 else
-    [ -n "${GITHUB_TOKEN:-}" ] || warn "GITHUB_TOKEN is not set: only public repositories can be downloaded"
+    [ -n "${GITHUB_TOKEN:-}" ] || log "No GITHUB_TOKEN: downloading from public repositories"
 fi
 
 # The data files (README "Data files"). With REL_TEST_DATA they are downloaded in the releases phase instead.
 if [ -z "${REL_TEST_DATA:-}" ]; then
     missing=(); pointers=()
+    if [ -n "${REL_DUMPS:-}" ]; then install -d "$HERE/test-db"; fi   # phase releases downloads the dumps into it
     for d in $VHP_DATA_DIR; do [ -d "$d" ] || warn "VHP_DATA_DIR folder $d does not exist"; done
     for entry in "${DATA_FILES[@]}"; do
         IFS='|' read -r base db required <<<"$entry"
         [ -n "${POPULATE_SQL:-}" ] && [ "$base" = sftpreader-interface-types ] && continue   # the populate file has them
+        if f=$(data_file "$base") && [ -f "$f" ] && is_lfs_pointer "$f" && will_download "$base"; then continue; fi
         if f=$(data_file "$base"); then
             if [ -f "$f" ] && is_lfs_pointer "$f"; then pointers+=("$f"); fi
-        elif [ "$required" = required ]; then
+        elif [ "$required" = required ] && ! will_download "$base"; then
             missing+=("$base.sql[.gz|.zst|.zip] (database $db)")
         fi
     done
@@ -45,10 +47,16 @@ if [ -z "${REL_TEST_DATA:-}" ]; then
         die "these are Git LFS pointers, not the dumps: install git-lfs (apt install git-lfs), then 'git lfs pull' in the checkout"
     fi
 fi
+for f in "$HERE"/test-data/*.zip; do
+    if [ -f "$f" ] && is_lfs_pointer "$f"; then die "$f is a Git LFS pointer: install git-lfs (apt install git-lfs), then 'git lfs pull' in the checkout"; fi
+done
 if [ -n "${POPULATE_SQL:-}" ]; then
     [ -f "$POPULATE_SQL" ] || die "POPULATE_SQL: no file $POPULATE_SQL"
     [ -n "${DEMO_HOST_MAP:-}" ] || warn "DEMO_HOST_MAP is empty: $(basename "$POPULATE_SQL")'s rows keep their host names"
     if [ -n "${CASDOOR_EXPORT:-}" ]; then
+        if grep -q '__VHP_DEMO_PASSWORD__' "$POPULATE_SQL"; then
+            die "$(basename "$POPULATE_SQL") has placeholders for demo3's secrets (it is from the bundle): CASDOOR_EXPORT needs the original file"
+        fi
         [ -f "$CASDOOR_EXPORT" ] || die "CASDOOR_EXPORT: no file $CASDOOR_EXPORT (tools/casdoor-export.sh makes it)"
         log "Populate mode: $(basename "$POPULATE_SQL"), with demo3's Casdoor and secrets from $(basename "$CASDOOR_EXPORT")"
     else

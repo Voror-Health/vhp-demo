@@ -5,13 +5,15 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 . "$HERE/lib/common.sh"
+. "$HERE/lib/baseline.sh"   # DROP_DIRS and RESET_SERVICES: this box's folders and queue readers (/etc/vhp/layout.env)
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
 
 q() { mysql_root -t -e "$1" 2>/dev/null || echo "  (query failed: $1)"; }
 count() { mysql_value "SELECT COUNT(*) FROM $1" 2>/dev/null || echo "-"; }
 
 echo "== 1. SFTP Reader: drop folder"
-find "$VHP_VAR/drop" -type f -printf '  %TY-%Tm-%Td %TH:%TM  %10s  %P\n' | head -20
+# shellcheck disable=SC2086
+find $DROP_DIRS -type f -printf '  %TY-%Tm-%Td %TH:%TM  %10s  %p\n' 2>/dev/null | head -20 || true   # head may close the pipe early
 echo "== 2. SFTP Reader: batches"
 q "SELECT b.batch_id, b.configuration_id, b.batch_identifier, b.is_complete, b.complete_date,
           (SELECT COUNT(*) FROM sftpreader.batch_split s WHERE s.batch_id = b.batch_id) AS splits,
@@ -25,6 +27,6 @@ echo "== 4. RabbitMQ"
 rabbitmqadmin -c /root/.rabbitmqadmin.conf list queues name messages consumers 2>/dev/null | grep -E 'name|Vhp' || true
 echo "== 5. Rows: ehr.resource_current $(count ehr.resource_current) | subscriber_id_map_3 $(count subscriber_transform_demo_compass.subscriber_id_map_3) | demo_compass.patient $(count demo_compass.patient) | observation $(count demo_compass.observation)"
 echo "== 6. Processes"
-for s in tomcat vhp-queuereader@inbound vhp-queuereader@protocol vhp-queuereader@transform vhp-queuereader@subscriber; do
+for s in $RESET_SERVICES; do
     printf '  %-28s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
 done

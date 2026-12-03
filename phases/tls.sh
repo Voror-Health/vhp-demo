@@ -36,6 +36,22 @@ if ! grep -qE "^127\.0\.0\.1\s+.*\b$VHP_HOSTNAME\b" /etc/hosts; then
     echo "127.0.0.1 $VHP_HOSTNAME   # added by VHP test-system install" >> /etc/hosts
 fi
 
+# Docker writes a new /etc/hosts each time a container starts: put the line back before the services need it.
+if [ "$(systemd-detect-virt -c 2>/dev/null || true)" != none ]; then
+    cat > /etc/systemd/system/vhp-hosts.service <<EOF
+[Unit]
+Description=VHP test system host name in /etc/hosts
+Before=nginx.service casdoor.service tomcat.service rabbitmq-server.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'grep -qF "127.0.0.1 $VHP_HOSTNAME" /etc/hosts || echo "127.0.0.1 $VHP_HOSTNAME   # added by VHP test-system install" >> /etc/hosts'
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload
+    systemctl enable vhp-hosts >/dev/null 2>&1
+fi
+
 # nginx: apps on 443 (Tomcat 127.0.0.1:8080), Casdoor on 8443 (127.0.0.1:8000), port 80 redirects.
 export TLS
 render "$HERE/templates/nginx-vhp.conf" VHP_HOSTNAME TLS > /etc/nginx/sites-available/vhp

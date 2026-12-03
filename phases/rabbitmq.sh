@@ -3,7 +3,7 @@
 # with the alternate-exchange argument the code uses (a mismatch fails the first publish with PRECONDITION_FAILED).
 # shellcheck shell=bash
 
-# TLS as well (AMQP 5671 on this host only, management 15671 open to the network for the demo panel), with the
+# TLS as well (AMQP 5671 on this host only, management 15671 open to the network), with the
 # host's certificate: demo3's config rows (populate mode) use them. RabbitMQ runs as rabbitmq, so it gets its own copy
 # of the key.
 install -d -m 0750 -o rabbitmq -g rabbitmq /etc/rabbitmq/tls
@@ -22,7 +22,7 @@ ssl_options.versions.1 = tlsv1.3
 ssl_options.versions.2 = tlsv1.2
 management.tcp.ip = 127.0.0.1
 management.tcp.port = 15672
-# The management UI over HTTPS on every interface, as on demo3 (the demo panel links to https://<host>:15671/).
+# The management UI over HTTPS on every interface, as on demo3 (the demo panel uses nginx's /rabbitmq/).
 management.ssl.ip = 0.0.0.0
 management.ssl.port = 15671
 management.ssl.cacertfile = /etc/rabbitmq/tls/ca.crt

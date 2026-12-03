@@ -3,31 +3,34 @@
 # TLS, and the VHP releases (DataSteward, messaging API, SFTP Reader, queue readers, DDS UI, Information Model),
 # configured for one test organisation (EMIS99). See README.md, then SAMPLE-RUN.md to push files through it.
 #
-#   sudo GITHUB_TOKEN=... ./install.sh [--env test-system.env] [--only PHASE[,PHASE...]] [--from PHASE] [--list]
+#   sudo ./install.sh [--setup] [--env test-system.env] [--only PHASE[,PHASE...]] [--from PHASE] [--list]
 #
+# The first run asks for the host name and passwords (lib/setup.sh; --setup asks again before the first install).
 # Every phase is safe to run again: it keeps the secrets, skips SQL already loaded and rewrites the config rows.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/common.sh"
+. "$HERE/lib/setup.sh"
 
 PHASES=(preflight packages tls mysql rabbitmq casdoor tomcat releases schemas config seed apps verify baseline testdata)
 
 ENV_FILE=$HERE/test-system.env
-ONLY=""; FROM=""
+ONLY=""; FROM=""; SETUP=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --env)  ENV_FILE=$2; shift 2 ;;
         --only) ONLY=$2; shift 2 ;;
         --from) FROM=$2; shift 2 ;;
+        --setup) SETUP=1; shift ;;
         --list) printf '%s\n' "${PHASES[@]}"; exit 0 ;;
-        -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
         *) die "unknown argument $1 (see --help)" ;;
     esac
 done
 
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
-[ -f "$ENV_FILE" ] || die "no env file $ENV_FILE (copy test-system.env.example)"
+if [ -n "$SETUP" ] || [ ! -f "$ENV_FILE" ]; then setup_menu "$ENV_FILE"; fi
 set -a; . "$ENV_FILE"; set +a
 require_vars VHP_HOSTNAME REL_LIBRARIES REL_DATASTEWARD REL_DDS_UI REL_SFTPREADER REL_INFORMATION_MODEL \
              REL_MESSAGING_API REL_QUEUEREADER VHP_DATA_DIR EMIS_ODS_CODE

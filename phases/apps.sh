@@ -68,12 +68,12 @@ log "  $SFTPREADER_DIR: $(basename "$sftp_jar"), $(cd "$SFTPREADER_DIR" && ls bc
 
 # --- demo panel: vhp-demo/demoROOT as Tomcat's ROOT (README "Demo panel"), and its BASIC-auth user ------------------
 demo_credentials
-[[ $DEMO_USER =~ ^[A-Za-z0-9._@-]+$ && $DEMO_PASSWORD =~ ^[A-Za-z0-9._-]+$ && $RABBIT_PASSWORD =~ ^[A-Za-z0-9._-]+$ ]] \
+[[ $DEMO_USER =~ ^[A-Za-z0-9._@-]+$ && $DEMO_PASSWORD =~ ^[A-Za-z0-9._-]+$ ]] \
     || die "the demo user name and passwords may only hold letters, digits and . _ - (they go into HTML and XML)"
 rm -rf "$TOMCAT_HOME/webapps/ROOT" "$TOMCAT_HOME/work/Catalina/localhost/ROOT"
 cp -r "$HERE/demoROOT" "$TOMCAT_HOME/webapps/ROOT"
 for f in index.html demo-landing.jsp; do
-    render "$HERE/demoROOT/$f" DEMO_USER DEMO_PASSWORD RABBIT_USER RABBIT_PASSWORD > "$TOMCAT_HOME/webapps/ROOT/$f"
+    render "$HERE/demoROOT/$f" DEMO_USER DEMO_PASSWORD > "$TOMCAT_HOME/webapps/ROOT/$f"
 done
 chown -R tomcat:vhp "$TOMCAT_HOME/webapps/ROOT"; chmod -R g-w,o-rwx "$TOMCAT_HOME/webapps/ROOT"
 cat > "$TOMCAT_HOME/conf/tomcat-users.xml" <<EOF
@@ -86,6 +86,12 @@ cat > "$TOMCAT_HOME/conf/tomcat-users.xml" <<EOF
 EOF
 chown tomcat:vhp "$TOMCAT_HOME/conf/tomcat-users.xml"; chmod 0640 "$TOMCAT_HOME/conf/tomcat-users.xml"
 log "  ROOT (demo panel): user $DEMO_USER"
+# The same login for the RabbitMQ management UI (password on stdin, off the command line).
+rabbit_do=add_user
+if rabbitmqctl list_users --silent | awk '{print $1}' | grep -qx "$DEMO_USER"; then rabbit_do=change_password; fi
+printf '%s' "$DEMO_PASSWORD" | rabbitmqctl "$rabbit_do" "$DEMO_USER" >/dev/null
+rabbitmqctl set_user_tags "$DEMO_USER" administrator >/dev/null
+rabbitmqctl set_permissions -p / "$DEMO_USER" '.*' '.*' '.*' >/dev/null
 
 systemctl start tomcat
 log "Waiting for the webapps"
@@ -103,6 +109,8 @@ done
 # folder) and kill/ for the kill, restart and exit files (common_config kill_file_location).
 QR_DIR=$QUEUEREADER_HOME
 install -d -m 2775 -o vhp -g vhp "$QR_DIR" "$QR_DIR/cache" "$QR_DIR/kill"
+# The readers' temp folder: <home>/<app_id>_TMP (FileHelper.getTempDir). vhp's home, /opt/vhp, belongs to root.
+install -d -m 2775 -o vhp -g vhp "$VHP_OPT/queuereader_TMP"
 qr_jar=$(release_file "$REL_QUEUEREADER" 'eds-queuereader-*-jar-with-dependencies.jar')
 rm -f "$QR_DIR"/eds-queuereader-*.jar
 install -m 0644 -o vhp -g vhp "$qr_jar" "$QR_DIR/"

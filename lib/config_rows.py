@@ -23,7 +23,8 @@ def jdbc(db):
 
 
 def core_db(db):
-    return {"url": jdbc(db), "username": "vhp_core", "password": env["PW_MYSQL_CORE"]}
+    # allowLoadLocalInfile: the EMIS imports and the subscriber filer use LOAD DATA LOCAL INFILE
+    return {"url": jdbc(db) + "&allowLoadLocalInfile=true", "username": "vhp_core", "password": env["PW_MYSQL_CORE"]}
 
 
 def template(name):

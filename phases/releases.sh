@@ -16,7 +16,14 @@ download_release() {
     local spec=$1 dir=$2; shift 2
     local repo tag json names name id url loc
     repo=$(release_repo "$spec"); tag=$(release_tag "$spec")
-    if [ -n "${RELEASES_OFFLINE:-}" ]; then
+    # A release that came with the bundle (releases/<owner_repo>/<tag>, made by build-bundle.sh): checked, not downloaded.
+    local bundled; bundled="$HERE/releases/$(basename "$(dirname "$dir")")/$(basename "$dir")"
+    local offline=${RELEASES_OFFLINE:-}
+    if [ -d "$bundled" ]; then
+        rm -rf "$dir"; install -d "$dir"; cp "$bundled"/* "$dir/"
+        offline=1
+    fi
+    if [ -n "$offline" ]; then
         # Offline (README "Releases"): the release's files were copied into $dir by hand. Same checks, no download.
         [ -d "$dir" ] || die "RELEASES_OFFLINE: no folder $dir (copy release $repo@$tag's files there)"
         names=$(ls -1 "$dir")
@@ -26,7 +33,7 @@ download_release() {
         done
         [ -f "$dir/SHA256SUMS" ] || die "RELEASES_OFFLINE: $dir has no SHA256SUMS"
         (cd "$dir" && sha256sum -c --quiet SHA256SUMS) || die "checksum mismatch in $dir"
-        log "  $repo@$tag: $(grep -c . "$dir/SHA256SUMS") file(s) in $dir, checksums match (offline)"
+        log "  $repo@$tag: $(grep -c . "$dir/SHA256SUMS") file(s) in $dir, checksums match (not downloaded)"
         return 0
     fi
     json=$(gh_curl -fsS -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo/releases/tags/$tag") \
@@ -71,6 +78,23 @@ download_release "$REL_QUEUEREADER"       "$(rel_dir "$REL_QUEUEREADER")"       
 if [ -n "${REL_TEST_DATA:-}" ]; then
     download_release "$REL_TEST_DATA" "${VHP_DATA_DIR%% *}"   # into the first VHP_DATA_DIR folder
 fi
+
+# The two big dumps, from Git LFS in a public repository (README "Data files"). The small pointer file in the
+# repository gives the size and SHA-256 that the download must match.
+for base in ${REL_DUMPS:+$DOWNLOADED_DUMPS}; do
+    if f=$(data_file "$base") && ! { [ -f "$f" ] && is_lfs_pointer "$f"; }; then continue; fi
+    repo=$(release_repo "$REL_DUMPS"); ref=$(release_tag "$REL_DUMPS"); file=test-db/$base.sql.zip
+    pointer=$(curl -fsSL "https://raw.githubusercontent.com/$repo/$ref/$file") || die "cannot read $file from $repo ($ref)"
+    sha=$(sed -n 's/^oid sha256://p' <<<"$pointer" | tr -d '\r'); size=$(sed -n 's/^size //p' <<<"$pointer" | tr -d '\r')
+    [[ $sha =~ ^[0-9a-f]{64}$ ]] || die "$file in $repo ($ref) is not a Git LFS file"
+    log "  $repo@$ref: $file ($((size / 1024 / 1024)) MB)"
+    install -d "$HERE/test-db"
+    curl -fL --retry 3 --no-progress-meter -o "$HERE/$file.download" "https://media.githubusercontent.com/media/$repo/$ref/$file" \
+        || die "downloading $file from $repo failed"
+    echo "$sha  $HERE/$file.download" | sha256sum -c --quiet - || die "$file from $repo does not match its SHA-256"
+    mv "$HERE/$file.download" "$HERE/$file"
+    data_file "$base" >/dev/null || die "$HERE/test-db is not one of the VHP_DATA_DIR folders"
+done
 
 # Unpack the database scripts that came with the app releases.
 for spec in "$REL_DATASTEWARD" "$REL_DDS_UI" "$REL_SFTPREADER"; do

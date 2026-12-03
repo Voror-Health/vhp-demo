@@ -1,11 +1,11 @@
-// misc.js (VHP demo box): links to the consoles on this host's other ports. Casdoor is served on 8443 and the
-// RabbitMQ management UI on 15671 (both HTTPS, same host name as this page).
+// misc.js (VHP demo box): links to the consoles. Casdoor is served on port 8443 (HTTPS, same host name as this page) and the
+// RabbitMQ management UI under /rabbitmq/ (nginx).
 (function () {
     var host = window.location.hostname;
     var casdoor = document.getElementById("casdoorLink");
     var rabbit = document.getElementById("rabbitLink");
     if (casdoor) casdoor.href = "https://" + host + ":8443/";
-    if (rabbit) rabbit.href = "https://" + host + ":15671/";
+    if (rabbit) rabbit.href = "/rabbitmq/";
 })();
 
 function copyToClipboard(text) {

@@ -6,6 +6,9 @@ instead of writing its own config rows and seed, and builds what those rows expe
                                   the file as loaded: DEMO_HOST_MAP applied, CRs at line ends removed, and the
                                   config.config INSERT made a REPLACE (so it can be loaded over existing rows);
                                   --again also makes every other INSERT an INSERT IGNORE (loading a changed file)
+  populate.py strip <file.sql>    the file with its passwords and Casdoor client ids/secrets replaced by placeholders
+                                  (__VHP_DEMO_PASSWORD__, __VHP_CLIENT_ID_<app-name>__, __VHP_CLIENT_SECRET_<app-name>__),
+                                  which rotate swaps like any other value. For build-bundle.sh
   populate.py rotate              reads the config rows (as for plan) and prints SQL that swaps the file's passwords
                                   and Casdoor client ids/secrets for this box's (DEMO_PASSWORD, DEMO_CLIENT_SEED)
   populate.py plan                reads `mysql -N -B` output of "SELECT app_id, config_id, config_data FROM config"
@@ -45,6 +48,41 @@ def render(path, again=False):
         # Loading a changed file over the first load: rows already there are kept (config rows are replaced).
         text = re.sub(r"^INSERT\s+INTO\s", "INSERT IGNORE INTO ", text, flags=re.I | re.M)
     sys.stdout.write(text)
+
+
+def strip(path):
+    """Prints the file with a placeholder for every password, client id and client secret. Each application's pair gets
+    its own placeholders, because rotate gives each application its own id and secret."""
+    text = open(path, encoding="utf-8", errors="surrogateescape", newline="").read()
+    plain = text.replace('\\"', '"')   # the JSON is in SQL strings, with or without escaped quotes
+    holders = {}
+
+    def hold(old, new):
+        if len(old) < 8:
+            sys.exit(f"populate strip: a value for {new} is under 8 characters, too short to replace safely")
+        if holders.setdefault(old, new) != new:
+            sys.exit(f"populate strip: one value is used for both {holders[old]} and {new}")
+
+    field = lambda obj, name: (re.search(rf'"{name}"\s*:\s*"([^"]+)"', obj) or [None, None])[1]
+    for old in re.findall(r'"password"\s*:\s*"([^"]+)"', plain):
+        hold(old, "__VHP_DEMO_PASSWORD__")
+    # Up to the next brace, which may open a nested object (information-model's gateway).
+    for obj in re.findall(r'\{[^{}]*"client-(?:id|secret)"[^{}]*', plain):
+        app = field(obj, "app-name")
+        if not app:
+            sys.exit("populate strip: a row with a client id has no app-name")
+        for name, label in (("client-id", "ID"), ("client-secret", "SECRET")):
+            if field(obj, name):
+                hold(field(obj, name), f"__VHP_CLIENT_{label}_{app}__")
+    for old, new in holders.items():
+        text = text.replace(old, new)
+    left = [v for v in re.findall(r'"(?:password|client-id|client-secret)"\s*:\s*"([^"]+)"', text.replace('\\"', '"'))
+            if not re.fullmatch(r"__VHP_[A-Za-z0-9_.-]+__", v)]
+    if left:
+        sys.exit(f"populate strip: {len(left)} value(s) were not replaced")
+    sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape", newline="")
+    sys.stdout.write(text)
+    print(f"stripped {len(holders)} value(s)", file=sys.stderr)
 
 
 def unescape_batch(s):
@@ -262,6 +300,8 @@ if __name__ == "__main__":
         render(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == "render" and sys.argv[2] == "--again":
         render(sys.argv[3], again=True)
+    elif len(sys.argv) == 3 and sys.argv[1] == "strip":
+        strip(sys.argv[2])
     elif len(sys.argv) == 2 and sys.argv[1] == "plan":
         plan()
     elif len(sys.argv) == 2 and sys.argv[1] == "rotate":

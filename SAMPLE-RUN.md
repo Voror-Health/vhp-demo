@@ -19,14 +19,15 @@ drop folder ─► SFTP Reader ─► vhp-api PostMessageAsync ─► VhpInbound
   - DDS UI `https://<host>/vhp-dds-ui/`: exchanges, queues, the SFTP Reader feed.
   - DataSteward `https://<host>/vhp-datasteward/`: organisation EMIS99, its DPA and the distribution project `demo_compass`.
   - SFTP Reader status `https://<host>/vhp-sftpreader/EMIS99/`.
-  - RabbitMQ, through an SSH tunnel: `ssh -L 15672:127.0.0.1:15672 <host>`, then `http://localhost:15672` as `vhp` / `PW_RABBIT`.
+  - RabbitMQ `https://<host>/rabbitmq/`, as the demo user.
 
 ## 1. The sample files
 
-**Populate mode** already has one: phase `testdata` copies the EMIS 5.1 test extract in
-[test-data/emis 5.1 test data](test-data/emis%205.1%20test%20data) (`.csv.gpg`, encrypted for demo3's PGP key, which
-Dev-Populate.sql's feed carries) into that feed's drop folder `/opt/sftpreader/sftp/`, as the install's last step.
-The reader picks it up on its next poll (Dev-Populate.sql sets `poll_frequency_seconds` to 3600, so up to an hour). Steps 1 to 3 below are then done; after a reset with `--clear-drop`, put the files back
+**Populate mode** already has one: phase `testdata` extracts the EMIS 5.1 test extract
+`test-data/emis5_1testdata.zip` (`.csv.gpg`, encrypted for demo3's PGP key, which Dev-Populate.sql's feed carries) into
+that feed's drop folder `/opt/sftpreader/sftp/`, as the install's last step. (The 8.1 set is left as a zip in
+`/opt/sftpreader/`: "The 8.1 test data" below.)
+The phase restarts Tomcat so that the reader picks it up at once (it polls on start, then every 3600 seconds). Steps 1 to 3 below are then done; after a reset with `--clear-drop`, put the files back
 with `sudo ./install.sh --only testdata`. Elsewhere in this guide, read `/opt/sftpreader/sftp/` for
 `/var/vhp/drop/EMIS99/`, and the populate file's configuration and service names for `EMIS99`.
 
@@ -91,6 +92,13 @@ before the next poll, or copy them to a folder alongside and `mv` them in, so th
 | 7 | Transform queue reader | events `Transform_Out_End`, `Posted_To_Subscriber_Queue`; `subscriber_transform_demo_compass.subscriber_id_map_3` | ID map rows |
 | 8 | Subscriber queue reader | event `Send`; `SELECT COUNT(*) FROM demo_compass.patient` | rows in the Compass tables |
 
+**Expected with the 5.1 test extract:** duplicate-key messages in the transform reader's log (`DeadlockHandler ...
+Duplicate entry`). The data holds duplicates on purpose, to test that the transforms guard against them. They are
+retried; what matters is that `error_xml` stays NULL in `audit.exchange_subscriber_transform_audit` and
+`audit.exchange_subscriber_send_audit`. The extract also holds a second organisation (D82027) with no DPA, so its
+notification fails with "no DPA exists". The first full run (2026-12-02) ended with 5,038 patients and 160,456
+observations in `demo_compass`.
+
 On RabbitMQ, each `Vhp*-All` queue should drain to 0, and every `Vhp*-DLQ` should stay empty. A message in a DLQ was
 published with a routing key no queue is bound to.
 
@@ -120,3 +128,84 @@ sudo ./tools/reset-pipeline.sh --clear-drop   # back to the baseline, with an em
 
 The reset restores each changed table from the baseline the install took (README "Resetting the demo"), so it covers
 every table a run writes, not only a list. Leave out `--clear-drop` to have the reader pick the same files up again.
+
+## 7. The 8.1 test data
+
+The install leaves a second EMIS set as `/opt/sftpreader/emis8_1testdata.zip` and does nothing with it. It holds nine
+extracts (one bulk of 22 October 2026, then eight deltas to 4 November) of 21 files each. These steps switch the
+populate-mode feed `test-emis` from the 5.1 set to this one. They replace the 5.1 run: both sets can't be in the drop
+folder at once, because the reader lists it with its sub-folders and stops at the first file type or sharing agreement
+its feed doesn't expect.
+
+**You need**, from whoever supplied the data (the install doesn't have them):
+- the private key the files are encrypted for, key id `608D5FC376DDEBF6`, and its passphrase. It is not the key of the
+  5.1 set, so with the installed settings every file fails with "Unable to find secret key to decrypt the message";
+- the sender's public key (EMIS's signing key).
+
+**1. Go back to the baseline, with an empty drop folder.** Do this first: the reset also puts the feed's settings back
+to 5.1, and the feed's interface type can't be changed once it has batches.
+
+```bash
+sudo ./tools/reset-pipeline.sh --clear-drop
+sudo systemctl stop tomcat
+```
+
+**2. Feed settings.** A new interface type with the 21 file types of this set (the 5.1 type has 18), the sharing
+agreement in its file names, and version 8.1 on both the feed and its system. The messaging API refuses the batch if
+those two versions differ. (The transform itself works the version out from the files.)
+
+```bash
+sudo mysql <<'SQL'
+START TRANSACTION;
+INSERT INTO sftpreader.interface_type VALUES (2, 'EMIS-EXTRACT-SERVICE-8-1', 1);
+INSERT INTO sftpreader.interface_file_type
+    SELECT 2, file_type_identifier FROM sftpreader.interface_file_type WHERE interface_type_id = 1;
+INSERT INTO sftpreader.interface_file_type VALUES
+    (2, 'Admin_PatientHistory'), (2, 'Audit_PatientAudit'), (2, 'Audit_RegistrationAudit');
+UPDATE sftpreader.configuration SET interface_type_id = 2, software_version = '8.1' WHERE configuration_id = 'test-emis';
+UPDATE sftpreader.configuration_kvp SET value = '357E8A3D-276F-4CEA-90C9-BC38CA9ED648'
+    WHERE configuration_id = 'test-emis' AND `key` = 'SharingAgreementGuid';
+UPDATE admin.item SET xml_content = REPLACE(xml_content, '<messageFormatVersion>5.1<', '<messageFormatVersion>8.1<')
+    WHERE id = '261a7662-a790-4ded-bea8-acb91bcc1620';
+COMMIT;
+SQL
+sudo systemctl start tomcat
+```
+
+**3. Keys.** In the DDS UI (`https://<host>/vhp-dds-ui/`, as a `vhp_ui_admin` user) open the SFTP Reader page, edit the
+feed `test-emis`, and replace the PGP sender public key, recipient public key, recipient private key and its password.
+Then `sudo systemctl restart tomcat`: the reader only reads its settings when it starts.
+
+**4. The practice.** See which organisation the set is for:
+
+```bash
+D=$(sudo -u tomcat mktemp -d /tmp/emis81.XXXXXX)
+sudo -u tomcat unzip -q -j /opt/sftpreader/emis8_1testdata.zip '*bulk_*_Agreements_SharingOrganisation_*' '*bulk_*_Admin_Organisation_*' -d "$D"
+for f in "$D"/*.gpg; do sudo /opt/sftpreader/run.sh EMIS DecryptGpg test-emis "$f" "${f%.gpg}"; done
+sudo cat "$D"/*SharingOrganisation*.csv       # the OrganisationGuid with IsActivated true
+sudo grep -i '<that OrganisationGuid>' "$D"/*Admin_Organisation_*.csv      # its ODSCode
+```
+
+If its ODS code isn't EMIS99, the rest of the pipeline needs to know the practice, as it does EMIS99:
+- DDS UI, Services: a service with that ODS code, the same system (`EMIS`) and the publisher configuration `publisher_a`;
+- DataSteward: the organisation with that ODS code, added as a publisher to the DPA and to the distribution project
+  that EMIS99 is in. Without the DPA the reader logs "Skipping posting to Messaging API because no DPA exists".
+
+Restart the apps so they see it: `sudo systemctl restart tomcat 'vhp-queuereader@*'`.
+
+**5. Unzip into the drop folder.** The files are unpacked beside it and moved in together, so the reader doesn't see
+half an extract:
+
+```bash
+sudo -u tomcat mkdir /opt/sftpreader/emis81 && sudo -u tomcat unzip -q -j /opt/sftpreader/emis8_1testdata.zip -d /opt/sftpreader/emis81
+sudo -u tomcat sh -c 'mv /opt/sftpreader/emis81/*.gpg /opt/sftpreader/sftp/ && rmdir /opt/sftpreader/emis81'
+sudo systemctl restart tomcat      # polls at once; otherwise on the next poll, up to an hour later
+```
+
+Follow it as in step 4 of this guide; `sftpreader.batch` should end with nine complete batches. If the reader stops,
+`sftpreader.configuration_polling_attempt.exception_text` says why.
+
+**Back to 5.1:** `sudo ./tools/reset-pipeline.sh --clear-drop`, then `sudo ./install.sh --only testdata`. The reset puts back the feed, key and system settings. It leaves DataSteward alone (`--include-config` puts that back too).
+
+**Not verified (2026-12-02):** steps 3 to 5, since the key isn't available here. Step 1 was run, and step 2's SQL was
+tried after it and rolled back.

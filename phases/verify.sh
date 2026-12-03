@@ -70,7 +70,8 @@ dpa_true()        { [ "$(authed "$T_QR" "$APP_URL/vhp-datasteward/machine-api/or
 distribution_ok() { authed "$T_QR" "$APP_URL/vhp-datasteward/machine-api/organisation/distributionProjects?odsCode=$ODS" \
                         | jq -e --arg s "$1" 'map(.configName) | index($s) != null'; }
 post_retired()    { [ "$(authed "$T_SFTP" -o /dev/null -w '%{http_code}' -X POST "$APP_URL/vhp-api/api/PostMessage")" = 410 ]; }
-sftp_status()     { authed "$T_SFTP" "$APP_URL/vhp-sftpreader/$1/api/status" | jq -e 'type == "array" or type == "object"'; }
+# The status API answers even when the reader failed to start (state FAILED), so check the state too.
+sftp_status()     { authed "$T_SFTP" "$APP_URL/vhp-sftpreader/$1/api/status" | jq -e '.state == "RUNNING"'; }
 im_client_ok()    { local c; c=$(authed "$T_QR" -o /dev/null -w '%{http_code}' "$APP_URL/$IM_CONTEXT/client/Concept/Id?scheme=SNOMED&code=0")
                     [ "$c" != 401 ] && [ "$c" != 403 ] && [ "$c" != 000 ]; }
 no_dpa_override_error() { ! grep -q 'OrganisationCache.*from a jar' "$TOMCAT_HOME/logs/catalina.out"; }
@@ -83,7 +84,7 @@ done
 check "vhp-api refuses PostMessageAsync without a token (401)"     code_is 401 -X POST "$APP_URL/vhp-api/api/PostMessageAsync"
 check "vhp-api answers 410 to the SFTP Reader's user on retired PostMessage (valve + roles work)" post_retired
 for inst in $SFTP_INSTANCES; do
-    check "SFTP Reader instance $inst answers its status API"     sftp_status "$inst"
+    check "SFTP Reader instance $inst is running (status API)"    sftp_status "$inst"
 done
 check "IM /$IM_CONTEXT/client/* lets the queue reader's user in (not 401/403)" im_client_ok
 check "DDS UI serves its Casdoor login config"                     curl -fsS -o /dev/null "$APP_URL/vhp-dds-ui/public/system/auth-config"
@@ -93,15 +94,13 @@ log "Demo panel"
 demo_credentials
 # BASIC credentials go to curl in a config file on a pipe, like the tokens.
 basic() { local u=$1 p=$2; shift 2; curl -s -K <(printf 'user = "%s:%s"\n' "$u" "$p") "$@"; }
-TOKEN=f5424fb7-da3e-43de-b34c-a3dc8166dad8   # one of the two in demoROOT/demo-landing.jsp
-panel_ok()   { basic "$DEMO_USER" "$DEMO_PASSWORD" "$APP_URL/" | grep -q 'Data Steward'; }
-landing_ok() { curl -s "$APP_URL/demo-landing.jsp?access_token=$TOKEN" | grep -q "Demo Username: $DEMO_USER"; }
-rabbit_ui()  { basic "$RABBIT_USER" "$RABBIT_PASSWORD" "https://$VHP_HOSTNAME:15671/api/whoami" | jq -e --arg u "$RABBIT_USER" '.name == $u'; }
-check "the panel at / asks for a login (401)"                         code_is 401 "$APP_URL/"
+panel_ok()   { basic "$DEMO_USER" "$DEMO_PASSWORD" "$APP_URL/index.html" | grep -q 'Data Steward'; }
+landing_ok() { curl -s "$APP_URL/" | grep -q "Demo Username: $DEMO_USER"; }
+rabbit_ui()  { basic "$DEMO_USER" "$DEMO_PASSWORD" "$APP_URL/rabbitmq/api/whoami" | jq -e --arg u "$DEMO_USER" '.name == $u'; }
+check "the panel at /index.html asks for a login (401)"               code_is 401 "$APP_URL/index.html"
 check "the panel opens for $DEMO_USER with the demo password"         panel_ok
-check "the landing page refuses a missing token (403)"                code_is 403 "$APP_URL/demo-landing.jsp"
-check "the landing page with a token shows $DEMO_USER"                landing_ok
-check "RabbitMQ management answers on https://$VHP_HOSTNAME:15671/ for $RABBIT_USER" rabbit_ui
+check "the front page at / is open and shows $DEMO_USER"               landing_ok
+check "RabbitMQ management answers on $APP_URL/rabbitmq/ for $DEMO_USER" rabbit_ui
 if [ -n "${POPULATE_SQL:-}" ] && [ -z "${CASDOOR_EXPORT:-}" ]; then
     demo_signin() {
         local a; a=$(jq -c '.apps[] | select(.name == "vhp-dds-ui")' "$VHP_ETC/populate-plan.json")
@@ -109,6 +108,12 @@ if [ -n "${POPULATE_SQL:-}" ] && [ -z "${CASDOOR_EXPORT:-}" ]; then
                                   service_token "$DEMO_USER" "$DEMO_PASSWORD")"
     }
     check "$DEMO_USER signs in to Casdoor (DDS UI application) with the same password" demo_signin
+    admin_signin() {
+        local a; a=$(jq -c '.apps[] | select(.name == "vhp-dds-ui")' "$VHP_ETC/populate-plan.json")
+        has_roles "$(CASDOOR_CLIENT_ID=$(jq -r .client_id <<<"$a") PW_CASDOOR_CLIENT_SECRET=$(jq -r .client_secret <<<"$a") \
+                     service_token "$ADMIN_USER" "$PW_ADMIN_USER")" vhp_ui_admin
+    }
+    check "$ADMIN_USER signs in to Casdoor with PW_ADMIN_USER and has vhp_ui_admin" admin_signin
 fi
 
 log "RabbitMQ"
@@ -127,16 +132,17 @@ fi
 first_inst=${SFTP_INSTANCES%% *}
 cat <<EOF
 
-  Panel:     $APP_URL/  (user $DEMO_USER, the demo password); open front page: $APP_URL/demo-landing.jsp?access_token=$TOKEN
+  Panel:     $APP_URL/  (shows the demo login; the panel is $APP_URL/index.html)
   Apps:      $APP_URL/vhp-dds-ui/   $APP_URL/vhp-datasteward/   $APP_URL/vhp-sftpreader/$first_inst/
-  RabbitMQ:  https://$VHP_HOSTNAME:15671/  (user $RABBIT_USER)
+  RabbitMQ:  $APP_URL/rabbitmq/  (user $DEMO_USER)
   Casdoor:   $CASDOOR_URL/  (built-in/admin, password PW_CASDOOR_ADMIN)
 EOF
 if [ -n "${POPULATE_SQL:-}" ] && [ -n "${CASDOOR_EXPORT:-}" ]; then
     echo "  Users:     those of $(basename "$CASDOOR_EXPORT") (organisation voror), password CASDOOR_USER_PASSWORD"
 elif [ -n "${POPULATE_SQL:-}" ]; then
-    echo "  Users:     $(jq -r '.casdoor_users | join(", ")' "$VHP_ETC/populate-plan.json"), ${ADMIN_USER:-vhp-admin} (organisation voror)"
+    echo "  Users:     $(jq -r '.casdoor_users | join(", ")' "$VHP_ETC/populate-plan.json"), (organisation voror)"
     echo "             password: DEMO_PASSWORD, or PW_DEMO in $SECRETS_FILE; it is also every password in the config rows"
+    echo "  Admin:     ${ADMIN_USER:-vhp-admin} (organisation voror), password PW_ADMIN_USER"
 else
     echo "  Admin:     $ADMIN_USER (organisation voror), password PW_ADMIN_USER"
 fi

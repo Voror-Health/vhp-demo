@@ -25,6 +25,9 @@ else
         || die "loading $POPULATE_SQL failed (the error above names the line)"
     mysql_root -e "INSERT INTO vhp_install.loaded (item) VALUES ('$key')"
 fi
+# The reader refuses to start when instance.hostname isn't this machine's own host name, which need not be
+# VHP_HOSTNAME (DEMO_HOST_MAP would write that). A NULL host name is filled in by the reader itself.
+mysql_db sftpreader -e "UPDATE instance SET hostname = NULL"
 left=$(mysql_value "SELECT CONCAT(app_id, '/', config_id) FROM config.config
                     WHERE config_data LIKE '%discoverydataservice.net%' OR config_data LIKE '%dev-demo3%'
                        OR config_data LIKE '%your-casdoor-host%'" | tr '\n' ' ')
@@ -40,6 +43,8 @@ if [ -z "${CASDOOR_EXPORT:-}" ]; then
     log "Replacing the file's passwords and Casdoor client secrets with this box's"
     mysql_root -N -B -e "SELECT app_id, config_id, config_data FROM config.config" \
         | python3 "$HERE/lib/populate.py" rotate | mysql_db config || die "replacing the secrets in the config rows failed"
+    [ "$(mysql_value "SELECT COUNT(*) FROM config.config WHERE INSTR(config_data, '__VHP_') > 0")" = 0 ] \
+        || die "some config rows still hold a __VHP_...__ placeholder after replacing the secrets"
 fi
 
 # --- 2. What the rows need (kept root-only: it holds their passwords). --------------------------------------------
@@ -66,6 +71,10 @@ jq -c '.mysql[]' "$PLAN" | while read -r m; do
             echo "CREATE USER IF NOT EXISTS '$user'@'$h' IDENTIFIED BY '$pwq';"
             echo "ALTER USER '$user'@'$h' IDENTIFIED BY '$pwq';"
         done
+        # The EMIS code, location and user imports (publisher_common) and admin resource copies (ehr) use work tables in tmp.
+        if jq -e '.databases | any(. == "publisher_common" or . == "ehr")' <<<"$m" >/dev/null; then
+            echo "GRANT ALL PRIVILEGES ON tmp.* TO '$user'@'localhost', '$user'@'127.0.0.1';"
+        fi
         for db in $(jq -r '.databases[]' <<<"$m"); do
             [[ $db =~ ^[A-Za-z0-9_]+$ ]] || continue
             echo "GRANT ALL PRIVILEGES ON \`$db\`.* TO '$user'@'localhost', '$user'@'127.0.0.1';"

@@ -1,12 +1,15 @@
 # VHP test system: one-host install
 
+**Just want to run it?** [QUICKSTART.md](QUICKSTART.md) is the short guide, for an Ubuntu host or Docker. This file is the
+full reference.
+
 `install.sh` builds a complete VHP test system on one **Ubuntu 24.04** host (x86_64, 8 GB RAM or more, 20 GB free):
 
 | Component | How | Where |
 |---|---|---|
 | Java 21 | `openjdk-21-jdk-headless` (Ubuntu) | `/usr/lib/jvm/java-21-openjdk-amd64` |
 | MySQL 8.4 LTS | Oracle's APT repository (Ubuntu 24.04 ships 8.0); root uses `auth_socket` | `127.0.0.1:3306` |
-| RabbitMQ | `rabbitmq-server` (Ubuntu) + management plugin | `127.0.0.1:5672` and TLS `:5671`, management `127.0.0.1:15672`, public HTTPS at `https://<host>:15671` |
+| RabbitMQ | `rabbitmq-server` (Ubuntu) + management plugin | `127.0.0.1:5672` and TLS `:5671`, management `127.0.0.1:15672`, public HTTPS at `https://<host>/rabbitmq/` (nginx) and `:15671` |
 | Casdoor `v4.26.0` | native release binary, checksum-pinned | `127.0.0.1:8000`, public at `https://<host>:8443` |
 | Tomcat `11.0.27` | apache.org tarball, checksum-pinned | `/opt/tomcat`, `127.0.0.1:8080` |
 | nginx | TLS with a certificate from a local test CA | `https://<host>/` (demo panel and apps), `:8443` (Casdoor) |
@@ -16,20 +19,35 @@
 It then configures one test organisation, **EMIS99**, from an SFTP Reader drop folder through to the Compass
 subscriber database `demo_compass`. [SAMPLE-RUN.md](SAMPLE-RUN.md) takes a set of sample files through it.
 
-Nothing listens on a public interface except nginx (80 → 443, 443, 8443) and the RabbitMQ management UI (15671,
-HTTPS), which the demo panel links to (README "Demo panel").
+Nothing listens on a public interface except nginx (80 → 443, 443, 8443) and the RabbitMQ management UI's own port (15671,
+HTTPS). The demo panel uses nginx's `/rabbitmq/`, so 15671 needn't be reachable (it isn't in Docker).
 
 ## Running it
 
 ```bash
-chmod +x install.sh tools/*.sh                   # once: copies made on Windows lose the execute bit
-cp test-system.env.example test-system.env      # set VHP_HOSTNAME, the release tags, the EMIS GUIDs
-export GITHUB_TOKEN=...                          # read access to the releases (private repositories)
-sudo -E ./install.sh                             # all phases; about 10-20 minutes plus the dump loads
+sudo ./install.sh                                # setup menu on the first run, then all phases; about 30 minutes
+sudo ./install.sh --setup                        # the menu again (before the first install only)
 sudo -E ./install.sh --only verify               # the checks again, any time
 sudo -E ./install.sh --from config               # re-run from one phase on (after changing test-system.env)
 ./install.sh --list                              # the phases, in order
 ```
+
+From a checkout rather than the bundle: `chmod +x install.sh tools/*.sh` first (copies made on Windows lose the execute
+bit), put `Dev-Populate.sql` beside `install.sh`, and set `VHP_DATA_DIR` (below).
+For private release repositories, `export GITHUB_TOKEN=...` and use `sudo -E`.
+
+**The setup menu** ([lib/setup.sh](lib/setup.sh)) runs when there is no `test-system.env`. It asks for the host name and
+the demo, admin and Casdoor administrator passwords, makes `test-system.env` from the example, and writes the passwords
+to `/etc/vhp/secrets.env` only (`PW_DEMO`, `PW_ADMIN_USER`, `PW_CASDOOR_ADMIN`). To install without it, write
+`test-system.env` by hand. Once Casdoor is installed the menu refuses to run.
+
+**The bundle** ([build-bundle.sh](build-bundle.sh), `dist/vhp-demo-<date>.tar.gz`) holds this folder, the blank schemas
+(`schemas/`), `Dev-Populate.sql`, the test data, and under `releases/<owner_repo>/<tag>/` the local build of any app
+without a GitHub release (`LOCAL_BUILDS` in the script, none now; phase `releases` takes a release found there instead of
+downloading it). It doesn't hold demo3's password, client ids or client secrets: `Dev-Populate.sql` is packed with
+`__VHP_DEMO_PASSWORD__`, `__VHP_CLIENT_ID_<app>__` and `__VHP_CLIENT_SECRET_<app>__` in their place
+(`lib/populate.py strip`), which phase `config` replaces like any other value ("Populate mode"). `CASDOOR_EXPORT` needs
+the original file. The test PGP key, which the test data needs, stays in it.
 
 Phases: `preflight packages tls mysql rabbitmq casdoor tomcat releases schemas config seed apps verify baseline`. Each one
 can be run again. Secrets are generated once and kept, SQL files that were loaded are not loaded again
@@ -43,7 +61,7 @@ DataSteward `hasDPA` / `distributionProjects` for EMIS99, the valves (401 withou
 
 - **`test-system.env`** (copy of [test-system.env.example](test-system.env.example)): host name, one
   `owner/repository@tag` per release, the data folder, the EMIS GUIDs, and the admin user. No secrets.
-- **`GITHUB_TOKEN`** in the environment: a fine-grained token with *Contents: read* on the release repositories,
+- **`GITHUB_TOKEN`** in the environment, only for private repositories: a fine-grained token with *Contents: read* on the release repositories,
   and on the private data repository when `REL_TEST_DATA` is set ("From the private data repository"). It is only
   ever passed to curl through a config file on a pipe, never on a command line, and it is not sent on to the host
   GitHub redirects downloads to.
@@ -65,6 +83,10 @@ folders, searched in order, holding them as `<name>.sql`, `.sql.gz`, `.sql.zst` 
 `.sql`). Or publish them as a release of the private data repository and set `REL_TEST_DATA` (see below). The
 install refuses to start without them. `DEFINER` clauses and `USE` / `CREATE DATABASE` lines are stripped as they
 are loaded, so each file lands in the database named here.
+
+**In the bundle:** the blank schemas are in `schemas/`; phase `releases` downloads `reference` and `information_model`
+into `test-db/` from `REL_DUMPS` (`owner/repository@ref`, default `Voror-Health/vhp-demo@main`, public, Git LFS), and
+checks each against the size and SHA-256 in its LFS pointer. No git or git-lfs is needed on the box.
 
 **Where they live now:** the blank schemas in the `vhp-dbversions` repository (`MySQL/<name>.sql`), and the
 `reference` and `information_model` dumps in this folder's `test-db/` as `.sql.zip`. Those two are over GitHub's
@@ -137,9 +159,9 @@ The release workflows in `ci/` produce exactly these files:
 |---|---|---|
 | `REL_LIBRARIES` | vhp-libraries | `casdoor-tomcat-valve-tomcat-lib.zip` → `/opt/tomcat/lib` |
 | `REL_DATASTEWARD` | DataSteward | `vhp-datasteward.war`, `*-db.tar.gz` (migrations) |
-| `REL_MESSAGING_API` | (not created yet) | `vhp-api.war` |
+| `REL_MESSAGING_API` | vhp-messaging-api | `vhp-api.war` |
 | `REL_SFTPREADER` | SFTPReader | `vhp-sftpreader.war` (deployed as `vhp-sftpreader#EMIS99.war`), `*-db.tar.gz` (`schema.sql`), `sftpreader-<ver>.jar` + `bc*.jar` → `/opt/sftpreader/` (stand-alone jar for the utilities) |
-| `REL_QUEUEREADER` | (not created yet) | `eds-queuereader-*-jar-with-dependencies.jar` |
+| `REL_QUEUEREADER` | vhp-queuereader | `eds-queuereader-*-jar-with-dependencies.jar` |
 | `REL_DDS_UI` | DDS-UI | `vhp-dds-ui.war`, `*-db.tar.gz` (the `message_formats` config row) |
 | `REL_INFORMATION_MODEL` | InformationModel | `vhp-information-model.war` |
 
@@ -158,7 +180,8 @@ with a new id, and DataSteward's User Manager is keyed by that id). The file is 
 - Organisation **`voror`**, one application **`vhp`** used by every webapp's `auth` row. All valves introspect with
   the same application that issues the service tokens. A separate application per app would depend on Casdoor
   accepting another application's tokens, which `docs/casdoor-app-tokens-and-roles.md` lists as unchecked.
-  Redirect URLs: `/vhp-datasteward/callback`, `/vhp-dds-ui/callback`, `/vhp-sftpreader/`, `/vhp-information-model/`.
+  Redirect URLs: `/vhp-datasteward/callback`, `/vhp-dds-ui/callback`, `/vhp-sftpreader/`, `/vhp-information-model/`, each on the host
+  name and on `https://127.0.0.1` (in populate mode too).
 - Users and roles (password grant for the services, as decided for VHP):
 
 | User | Roles | Used by |
@@ -170,6 +193,39 @@ with a new id, and DataSteward's User Manager is keyed by that id). The file is 
 | `ADMIN_USER` (default `vhp-admin`) | `vhp_ui_user`, `vhp_ui_admin`, `vhp_im_api`, `vhp_im_management` | people: DataSteward, DDS UI, SFTP Reader status, IM |
 
 `built-in/admin` (Casdoor's own admin) gets `PW_CASDOOR_ADMIN` through `initAdminPassword`.
+
+### Casdoor sign-in page
+
+Casdoor's sign-in page has the VHP look rather than Casdoor's own: the DataSteward / Record Viewer navy `#04466b` and
+slate `#5a7999`, the Inter font, the VHP tree logo, a navy side panel ("Voror Health Platform") on wide screens, and the
+footer "Voror Health Platform · Voror Health Technologies Ltd" in place of "Powered by Casdoor". Phones get the form
+alone on white, with the navy logo above it.
+
+- For a live Casdoor, use `vhp-datasteward/frontend/casdoor theme/` (same files, a standalone `casdoor-theme.py`
+  with `--org` / `--app`, and the deployment steps in its README). Keep the two copies the same.
+- The files are in [templates/casdoor-brand/](templates/casdoor-brand/): `form.css` (Casdoor's `formCss` and
+  `formCssMobile`), `side.html` (`formSideHtml`, shown with `formOffset` 4 from 1024 px up), `footer.html`
+  (`footerHtml`), the logos (navy, and white for the side panel and Casdoor's dark mode), `favicon.png` and Inter.
+  `{{BRAND_URL}}` in them becomes `$CASDOOR_URL/vhp-brand`.
+- Casdoor's `logo` and `favicon` columns only hold a 200-character URL, so the images and font are files: nginx serves
+  `/var/www/vhp/vhp-brand/` at `/vhp-brand/` on Casdoor's port 8443 ([templates/nginx-vhp.conf](templates/nginx-vhp.conf)).
+- [lib/casdoor_theme.py](lib/casdoor_theme.py) writes it into the `casdoor` database (SQL, since `initDataNewOnly`
+  never updates an application that already exists): every application outside `built-in` gets the CSS, side panel,
+  footer, logos, title "Voror Health Platform" and theme colour, and Password as its only sign-in method (Casdoor v4.26
+  shows a tab for every listed method, and the box has no email/SMS provider for "Verification code"); every organisation outside `built-in` gets the logos,
+  favicon and theme. Casdoor's admin console (`built-in`, `app-built-in`) keeps its own look. `casdoor_seed`
+  ([lib/common.sh](lib/common.sh)) runs it after each seed, so the install's own mode and both populate modes get it,
+  and restarts Casdoor once more.
+- On a box installed before this: `sudo bash tools/casdoor-theme.sh`. It adds the nginx location if the config lacks
+  it (keeping a `.bak-<time>` copy of the old one), installs the files, writes the theme and restarts Casdoor. Re-run it
+  after changing anything in `templates/casdoor-brand/`. Applications added later by hand in the Casdoor console get
+  the theme on the next run.
+- The CSS targets Casdoor v4.26.0's own class names (`login-background`, `login-panel`, `side-image`, `login-form`,
+  `login-logo-box`, `login-button`, `#footer`, from `web/src/components/auth/AuthLayout.tsx` and
+  `pages/auth/LoginPage.tsx`). Check it after a Casdoor upgrade. Anything it no longer matches falls back to Casdoor's
+  default look for that part; nothing stops working. Checked on the Docker box on 2026-12-02 (Casdoor v4.26.0, populate
+  mode, 9 applications): sign-in at 1280 px in light and dark mode, sign-in on a phone, and the forgot-password page
+  (side panel and footer, no "Sign in" heading).
 
 ### Casdoor from demo3
 
@@ -209,8 +265,9 @@ rows and seed. Set `POPULATE_SQL` and `DEMO_HOST_MAP` in `test-system.env`; ever
   password, and each Casdoor application's client id and secret become a pair derived from a per-box seed (so each
   app has its own, and a re-run gives the same ones). Casdoor is then built from the rows: one application per
   `auth` row `app-name`, every user the rows sign in as, the roles and redirect paths in
-  [templates/casdoor-demo.json](templates/casdoor-demo.json), and `ADMIN_USER` as a person to sign in as. Every user,
-  MySQL user and RabbitMQ user gets the demo password: `DEMO_PASSWORD` if set (8 characters or more), otherwise
+  [templates/casdoor-demo.json](templates/casdoor-demo.json), and `ADMIN_USER` as a person to sign in as, with its own
+  password `PW_ADMIN_USER` (the demo password on boxes installed before the setup menu). Every other user, MySQL user and
+  RabbitMQ user gets the demo password: `DEMO_PASSWORD` if set (8 characters or more), otherwise
   `PW_DEMO`, generated once into `/etc/vhp/secrets.env`. No demo3 export is needed.
 - **demo3's Casdoor and secrets as they are:** also set `CASDOOR_EXPORT` and `CASDOOR_USER_PASSWORD` (previous
   section). Nothing is swapped; the box is a copy of demo3, client secrets included.
@@ -229,7 +286,7 @@ What changes, phase by phase:
 | `seed` | skipped: the service, DataSteward rows and SFTP Reader feed come from the file |
 | `apps` | the IM is deployed under the context its rows call (`/information-model`), one SFTP Reader context per `sftpreader.instance` row (`EMIS`), one queue reader per queue reader row (`Inbound-A`, `Protocol-A`, `Transform-A`, `Subscriber-A`) |
 | `verify` | each app's service user gets a token through its own Casdoor application (its `datasteward` user through its `auth` row, as the apps do), plus DPA, distribution, valves, SFTP Reader, IM and a consumer on each reader's queue |
-| `testdata` | copies the EMIS 5.1 test extract ([test-data/emis 5.1 test data](test-data/emis%205.1%20test%20data), `.csv.gpg`, encrypted for demo3's PGP key) into the EMIS feed's `remote_path` (`/opt/sftpreader/sftp/`), after the baseline, so the reader processes it on its next poll; files already there are kept. Skipped in the install's own mode, whose PGP key is its own (use `tools/encrypt-sample.sh`, SAMPLE-RUN.md) |
+| `testdata` | extracts the test data (below); the feed polls the 5.1 set in `/opt/sftpreader/sftp/` |
 
 What phase `config` builds from the rows ([lib/populate.py](lib/populate.py) `plan`, kept as
 `/etc/vhp/populate-plan.json`, root only):
@@ -246,6 +303,13 @@ What phase `config` builds from the rows ([lib/populate.py](lib/populate.py) `pl
 - **`/etc/vhp/layout.env`:** the readers, instances, queues and folders, which phases `apps` and `verify` and the
   reset tools read (the install's own mode writes it too).
 
+**Test data.** Phase `testdata` (after the baseline, in both modes) extracts `test-data/emis5_1testdata.zip` into
+`/opt/sftpreader/sftp/`, the folder the populate-mode feed polls (its files are encrypted for demo3's PGP key), so the
+reader processes it: the phase restarts Tomcat after adding files, as the reader polls on start and then hourly.
+Files already there are kept. `emis8_1testdata.zip` is copied to
+`/opt/sftpreader/` as a zip: it needs its own feed settings, and its files in the polled folder would stop the 5.1
+feed ([SAMPLE-RUN.md](SAMPLE-RUN.md) "The 8.1 test data"). Both zips are in Git LFS.
+
 It stops before changing anything if the rows disagree: one MySQL or RabbitMQ user with two passwords, or a row that
 isn't valid JSON. It warns about rows still naming demo3's hosts.
 
@@ -254,31 +318,53 @@ a changed `DEMO_HOST_MAP`) is loaded again on the next run with `INSERT IGNORE`:
 are added, rows already there are kept. To replace those too, run [Dev-Reset.sql](Dev-Reset.sql) first, then
 `--from config`. (`reset-pipeline.sh` is the quicker way back to the state after the install.)
 
+## In Docker
+
+[docker/Dockerfile](docker/Dockerfile) is Ubuntu 24.04 with systemd, for trying the install in a container. Every test
+container publishes 443 (apps), 8443 (Casdoor), 22 (SSH) and 3306 (MySQL), on the machine's own loopback address only:
+
+```bash
+docker build -t vhp-demo:ubuntu24 docker
+docker run -d --name vhp-demo --hostname vhp-demo --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock \
+    -p 127.0.0.1:443:443 -p 127.0.0.1:8443:8443 -p 127.0.0.1:22:22 -p 127.0.0.1:3306:3306 vhp-demo:ubuntu24
+```
+
+Then copy the bundle in and install as on a host ([QUICKSTART.md](QUICKSTART.md)). Docker rewrites `/etc/hosts` at each
+start; the unit `vhp-hosts` (phase `tls`, containers only) puts the host name back. A `VHP_HOSTNAME` ending in `.localhost` (`vhp-test.localhost`) opens in
+a browser without a hosts entry. Keep 443 and 8443 as they are (the Casdoor redirect URLs name them); if an SSH server or
+MySQL on the machine already has 22 or 3306, publish those as 2222 and 3307. MySQL itself still listens on 127.0.0.1 only:
+`docker/mysql-forward.service` forwards the container's port to it, so use the MySQL users and passwords of the config
+rows. For SSH, set a password or key for `ubuntu` first (`docker exec`).
+
 ## Demo panel
 
-[demoROOT/](demoROOT) is deployed as Tomcat's `ROOT` webapp (phase `apps`), as on demo3, so `https://<host>/` is a
+[demoROOT/](demoROOT) is deployed as Tomcat's `ROOT` webapp (phase `apps`), as on demo3, so `https://<host>/index.html` is a
 panel of links: the DDS UI, Data Steward, Casdoor (`https://<host>:8443/`) and the RabbitMQ management UI
-(`https://<host>:15671/`). The other demo3 pages (Get Structured Record, Record Viewer, Frailty, FHIR and openEHR
+(`https://<host>/rabbitmq/`). The other demo3 pages (Get Structured Record, Record Viewer, Frailty, FHIR and openEHR
 testers, the queue reader admin download, the MySQL 8.4 notes) were left out for now; they are in
 `D:\VHP\vhp-demo-removed\demoROOT` (not part of this folder).
 
-- **`/demo-landing.jsp?access_token=<token>`** is the open front page: it shows the demo username and password.
-  The two tokens are in the JSP (unchanged from demo3).
+- **`/`** (`demo-landing.jsp`) is the open front page: it shows the demo username and password, with copy buttons, and
+  links to the panel. Anyone who can reach the box can read them (the user's decision, 2026-12-02: it is a demo system;
+  demo3 asks for a token in the link).
 - **Everything else** asks for that user (Tomcat BASIC auth, role `demo-user`, written to `conf/tomcat-users.xml`).
   The same user signs in to the apps through Casdoor with the same password:
 
 | Mode | Demo user | Password |
 |---|---|---|
-| populate mode, own secrets | `demo3user` (or `DEMO_USER`) | the demo password (`DEMO_PASSWORD` / `PW_DEMO`) |
-| populate mode with `CASDOOR_EXPORT` | `demo3user` (or `DEMO_USER`) | `CASDOOR_USER_PASSWORD` |
+| populate mode, own secrets | `demouser` (or `DEMO_USER`) | the demo password (`DEMO_PASSWORD` / `PW_DEMO`) |
+| populate mode with `CASDOOR_EXPORT` | `demouser` (or `DEMO_USER`; an export of demo3 as it stands names the user `demo3user`, so set `DEMO_USER=demo3user` until demo3's Casdoor is renamed) | `CASDOOR_USER_PASSWORD` |
 | the install's own mode | `ADMIN_USER` | `PW_ADMIN_USER` |
 
-- The panel also shows the RabbitMQ login: the user of the `rabbit` config rows (`admin`, with the demo password)
-  in populate mode, `vhp` / `PW_RABBIT` otherwise.
+- In populate mode `demouser` has `vhp_ui_admin` ([templates/casdoor-demo.json](templates/casdoor-demo.json)), so anyone with
+  the front page's login can read and change the config records in the DDS UI, secrets included (the user's decision,
+  2026-12-02: one login for everything on a demo system).
+- The demo user is a RabbitMQ administrator too, with the same password (phase `apps`). The users of the `rabbit` config
+  rows (`admin`, with the demo password in populate mode) and `vhp` / `PW_RABBIT` work as well.
 - `{{...}}` in `index.html` and `demo-landing.jsp` are filled in by the install; the files in git hold no passwords.
   User names and passwords may only hold letters, digits and `. _ -`.
 - The icons come from the online Font Awesome kit, so the panel needs the browser to reach `kit.fontawesome.com`.
-- The box serves 443 (apps and panel), 8443 (Casdoor) and 15671 (RabbitMQ management), so open those ports.
+- The box serves 443 (apps, panel and RabbitMQ management) and 8443 (Casdoor), so open those ports.
 
 ## TLS
 
@@ -307,9 +393,11 @@ Not written (nothing in the EMIS99 → Compass path needs them): `logback` and `
 /opt/vhp/casdoor/<version>/  (current ->)            Casdoor (conf/app.conf, logs/)
 /opt/queuereader/queuereader.jar (-> eds-queuereader-<ver>-jar-with-dependencies.jar)   the queue reader fat jar (the units' working folder)
 /opt/queuereader/*.sh, cache/, kill/                demo3's run scripts (Tools), the SNOMED cache, kill/restart/exit files
-/opt/sftpreader/sftpreader.jar (-> sftpreader-<ver>.jar), bc*.jar   the SFTP Reader stand-alone jar and the 5 BouncyCastle jars its manifest names
+/opt/sftpreader/sftpreader.jar (-> sftpreader-<ver>.jar), bc*.jar   the SFTP Reader stand-alone jar and the 3 BouncyCastle jars its manifest names
 /opt/sftpreader/run.sh, runEmis.sh                  demo3's run scripts (Tools); /opt/setenv.sh gives them JAVA_HOME and the config DB
-/opt/sftpreader/sftp/, temp/, files/                populate mode: the EMIS feed's drop, temp and storage folders (Dev-Populate.sql)
+/opt/sftpreader/sftp/                               the 5.1 test data; populate mode's feed polls it (Dev-Populate.sql)
+/opt/sftpreader/temp/, files/                       populate mode: the EMIS feed's temp and storage folders (Dev-Populate.sql)
+/opt/sftpreader/emis8_1testdata.zip                 the 8.1 test data, not extracted (SAMPLE-RUN.md)
 /opt/tomcat -> /opt/apache-tomcat-11.0.27            Tomcat (logs/catalina.out)
 /var/vhp/drop/EMIS99/                                the install's own mode: the SFTP Reader's "remote" folder: put sample files here
 /var/vhp/shared/, /var/vhp/sftpreader/tmp/           stored and temporary batch files
@@ -324,6 +412,7 @@ Not written (nothing in the EMIS99 → Compass path needs them): `logback` and `
 | [tools/reset-pipeline.sh](tools/reset-pipeline.sh) | puts the databases, batch files and queues back to the baseline (next section); `--dry-run` lists what a run changed |
 | [tools/baseline.sh](tools/baseline.sh) | takes (or with `--force` replaces) the baseline the reset goes back to |
 | [tools/encrypt-sample.sh](tools/encrypt-sample.sh) | makes `.gpg` copies of sample files, signed and encrypted with the test keys |
+| [tools/casdoor-theme.sh](tools/casdoor-theme.sh) | gives an installed box's Casdoor sign-in page the VHP look, or re-applies it ("Casdoor sign-in page") |
 | [tools/casdoor-export.sh](tools/casdoor-export.sh) | exports a Casdoor organisation (demo3's) for phase `casdoor` to rebuild ("Casdoor from demo3") |
 | `/opt/sftpreader/run.sh <instance> [<command> ...]` | the SFTP Reader as a stand-alone jar, as on demo3 ([templates/sftpreader](templates/sftpreader); `runEmis.sh` = `run.sh EMIS`). With a command, one of its utilities (`DecryptGpg`, `CheckForBulks`, ...). Without one it runs the reader, which it refuses while the instance's WAR runs in Tomcat (the feed would be read twice). Runs Java as `tomcat` |
 | `/opt/queuereader/kill.sh <config>`, `killAll.sh` | demo3's kill files: the reader finishes its message and stops; systemd leaves it stopped (`systemctl start vhp-queuereader@<config>` to start it). `killAll.sh` covers this box's readers (`QUEUE_READERS` in `/etc/vhp/layout.env`), not demo3's list |
@@ -413,13 +502,22 @@ with 9 applications and 8 users plus the admin, and every `verify` check passed.
 secrets were left in the config rows, MySQL refused demo3's password, and a second run kept the same client ids. The
 install's own mode was run again after these changes: all checks pass.
 
+**Full run, 2026-12-02** (container from `docker/`, populate mode, the real `reference` and `information_model` dumps,
+the GitHub releases of vhp-libraries, DataSteward, DDS-UI; local builds of the SFTP Reader (with the BouncyCastle fix),
+queue reader, IM and messaging API, which had no usable release): the install ran through without help and all 46
+`verify` checks passed. The 5.1 test extract then went from the drop folder to `demo_compass` (5,038 patients, 160,456
+observations, no transform or send errors), and the reset put it all back (4.5 minutes, 63 tables).
+
+**From the bundle, 2026-12-02** (fresh container, setup menu, populate mode, every release from GitHub except the
+messaging API): the install took 28 minutes and all 46 `verify` checks passed, the 5.1 test extract gave 5,038 patients
+and 160,456 observations with no transform or send errors, none of `Dev-Populate.sql`'s password, client ids or secrets
+was left on the box, and `verify` passed again after `docker restart`.
+
 Still to check on the first real box:
 - the roles in `templates/casdoor-demo.json` against demo3's (they are a guess), and populate mode with demo3's real
   Casdoor export;
-- the `releases` phase itself: no release exists yet;
+- an install with the messaging API from its GitHub release (v0.1.0; the runs above used a local build);
 - the schemas and seed against the real dumps. The Endeavour stand-ins are schema only and partial (eds had only
   7 tables). The DataSteward seed did load into the merged base schema from `D:\OpenCode\VHP\database\mysql\datasteward`
   plus the release's migrations;
-- the reset on the full-size `reference` and `information_model` dumps, where each check reads every row;
-- the whole EMIS99 run (SAMPLE-RUN.md). The guide's warning still applies: no part of the pipeline has yet run end
-  to end on the Java 21 builds.
+- the whole EMIS99 run in the install's own mode (SAMPLE-RUN.md); populate mode's has been run (above).
