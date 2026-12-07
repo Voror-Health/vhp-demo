@@ -1,35 +1,72 @@
 <style>
-/* VHP sign-in page for Casdoor v4.26 (vhp-demo/lib/casdoor_theme.py writes it into every application's formCss and
-   formCssMobile). Colours and font match vhp-datasteward / vhp-recordviewer: navy #04466b, slate #5a7999, Inter.
-   The class names are Casdoor's (web/src/components/auth/AuthLayout.tsx, pages/auth/LoginPage.tsx); the layout itself
-   is Tailwind utilities, hence the !important. {{BRAND_URL}} is filled in by casdoor_theme.py. */
-@font-face {
-  font-family: "Inter var"; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url("{{BRAND_URL}}/Inter-roman.var.woff2") format("woff2-variations");
-}
-.login-background {
-  font-family: "Inter var", Inter, "Segoe UI", system-ui, Lato, Helvetica, Arial, sans-serif !important;
-  color: #04466b;
-  background: linear-gradient(180deg, #04466b 0, #0a557f 240px, #eef3f8 240px) !important;
-}
-.dark .login-background { background: linear-gradient(180deg, #04466b 0, #0a557f 240px, #0f1d29 240px) !important; }
+/* VHP sign-in page for Casdoor v4.26: each application's formCss and formCssMobile, written by casdoor-theme.py
+   (live), vhp-demo's lib/casdoor_theme.py (test box), or pasted into the Casdoor console. Canonical copy:
+   D:\VHP\voror\themes\casdoor; sync.sh there copies it into vhp-datasteward and vhp-demo.
+   The Voror theme of vhp-datasteward / vhp-dds-ui / vhp-recordviewer (D:\VHP\voror\themes\ui): navy #04466b and white
+   in light mode, navy-black in dark mode, Lato, the tree-of-nodes network motif.
+   Casdoor's components take their colours from shadcn variables (--primary, --card, --border... as HSL triplets, light on
+   :root and dark on .dark), so those are set to the Voror palette first; the rest uses Casdoor's class names
+   (web/src/components/auth/AuthLayout.tsx, pages/auth/LoginPage.tsx). The layout is Tailwind utilities, hence the
+   !important. {{BRAND_URL}} is filled in by those scripts. */
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 300; font-display: swap; src: url("{{BRAND_URL}}/lato-latin-300-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 400; font-display: swap; src: url("{{BRAND_URL}}/lato-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 700; font-display: swap; src: url("{{BRAND_URL}}/lato-latin-700-normal.woff2") format("woff2"); }
 
-/* Language and light/dark buttons sit on the navy band */
+/* Voror palette for Casdoor's components (on the page root too, for the language menu, which opens outside the form) */
+:root:has(.login-background), .login-background {
+  --background: 207 36% 95.1%; --foreground: 206 42% 18.2%; --card: 0 0% 100%; --card-foreground: 206 42% 18.2%;
+  --popover: 0 0% 100%; --popover-foreground: 206 42% 18.2%; --primary: 202 93% 21.8%; --primary-foreground: 0 0% 100%;
+  --secondary: 207 33% 93.5%; --secondary-foreground: 206 42% 18.2%; --muted: 207 33% 93.5%; --muted-foreground: 208 19% 43.3%;
+  --accent: 207 44% 95.1%; --accent-foreground: 202 93% 21.8%; --destructive: 4 76% 40%;
+  --border: 207 30% 88.2%; --input: 207 25% 79%; --ring: 202 74% 46.9%; --radius: .5rem;
+  --vhp-band: #04466b; --vhp-band-end: #022d46; --vhp-page: #eef3f7; --vhp-heading: #04466b; --vhp-link: #0b6aa2;
+  --vhp-button: #04466b; --vhp-button-hover: #03395a; --vhp-button-text: #ffffff; --vhp-focus: rgba(31, 143, 208, .3);
+  --vhp-shadow: 0 18px 48px rgba(4, 70, 107, .2), 0 2px 6px rgba(4, 70, 107, .1);
+  --vhp-network: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.1' stroke-width='1'%3E%3Cpath d='M30 50L120 90L210 30L315 105L270 210L165 180L120 90M165 180L90 255L30 195L30 50M165 180L225 300L315 330M270 210L345 255M90 255L135 345M210 30L165 180M315 105L345 20M225 300L270 210'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='.16'%3E%3Ccircle cx='30' cy='50' r='4'/%3E%3Ccircle cx='120' cy='90' r='6'/%3E%3Ccircle cx='210' cy='30' r='3.5'/%3E%3Ccircle cx='315' cy='105' r='5'/%3E%3Ccircle cx='270' cy='210' r='7'/%3E%3Ccircle cx='165' cy='180' r='9'/%3E%3Ccircle cx='90' cy='255' r='4.5'/%3E%3Ccircle cx='30' cy='195' r='3.5'/%3E%3Ccircle cx='225' cy='300' r='5'/%3E%3Ccircle cx='315' cy='330' r='3.5'/%3E%3Ccircle cx='345' cy='255' r='3'/%3E%3Ccircle cx='135' cy='345' r='4'/%3E%3Ccircle cx='345' cy='20' r='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+.dark:has(.login-background), .dark .login-background {
+  --background: 210 50% 6.3%; --foreground: 207 35% 89.8%; --card: 209 43% 9.6%; --card-foreground: 207 35% 89.8%;
+  --popover: 212 45% 12.9%; --popover-foreground: 207 35% 89.8%; --primary: 201 73% 62.5%; --primary-foreground: 205 75% 6.3%;
+  --secondary: 212 45% 12.9%; --secondary-foreground: 207 35% 89.8%; --muted: 212 45% 12.9%; --muted-foreground: 208 21% 63.3%;
+  --accent: 212 45% 15.7%; --accent-foreground: 205 52% 93.5%; --destructive: 5 71% 58.4%;
+  --border: 208 38% 18.8%; --input: 209 32% 25.9%; --ring: 201 79% 67.8%;
+  --vhp-band: #06121c; --vhp-band-end: #050c13; --vhp-page: #081018; --vhp-heading: #e6f0f7; --vhp-link: #6cc0ee;
+  --vhp-button: #5ab4e5; --vhp-button-hover: #8dcbee; --vhp-button-text: #04121c; --vhp-focus: rgba(108, 192, 238, .35);
+  --vhp-shadow: 0 18px 48px rgba(0, 0, 0, .55), 0 0 0 1px rgba(90, 180, 229, .12);
+}
+
+/* Page: a navy band with the network motif over a pale blue page (navy-black in dark mode) */
+.login-background {
+  font-family: Lato, "Segoe UI", system-ui, Helvetica, Arial, sans-serif !important;
+  color: hsl(var(--foreground));
+  background:
+    var(--vhp-network) no-repeat right -60px top -90px / 420px 420px,
+    radial-gradient(90% 240px at 100% 0, rgba(79, 179, 232, .18), transparent 70%),
+    linear-gradient(180deg, var(--vhp-band) 0, var(--vhp-band-end) 260px, var(--vhp-page) 260px) !important;
+}
+.dark .login-background {
+  background:
+    var(--vhp-network) no-repeat right -60px top -90px / 420px 420px,
+    radial-gradient(90% 260px at 0 0, rgba(4, 70, 107, .6), transparent 70%),
+    linear-gradient(180deg, var(--vhp-band) 0, var(--vhp-band-end) 260px, var(--vhp-page) 260px) !important;
+}
+
+/* Language and light/dark buttons sit on the band */
 .login-topbar button, .login-topbar [role="combobox"] { color: rgba(255, 255, 255, .85) !important; }
 .login-topbar button:hover, .login-topbar [role="combobox"]:hover { color: #fff !important; background: rgba(255, 255, 255, .12) !important; }
 
 .login-content { padding-top: 3rem !important; }
 .login-content .login-panel {
-  background: #fff !important; color: #04466b !important;
-  border: 0 !important; border-radius: 12px !important; padding: 0 !important;
-  box-shadow: 0 18px 48px rgba(4, 70, 107, .22), 0 2px 6px rgba(4, 70, 107, .12) !important;
+  background: hsl(var(--card)) !important; color: hsl(var(--card-foreground)) !important;
+  border: 0 !important; border-radius: 14px !important; padding: 0 !important; overflow: hidden;
+  box-shadow: var(--vhp-shadow) !important;
 }
 .login-form { padding: 2.5rem 2.75rem 2rem !important; }
 
-/* "Sign in" heading, on the sign-in page only (the forgot-password page uses the same layout) */
+/* "Sign in" heading in Lato Light, on the sign-in page only (the forgot-password page uses the same layout) */
 .login-form form:has(.login-button)::before {
   content: "Sign in"; display: block; margin: 0 0 1.5rem;
-  font-size: 1.6rem; font-weight: 650; letter-spacing: -.01em; color: #04466b;
+  font-size: 1.9rem; font-weight: 300; letter-spacing: .005em; color: var(--vhp-heading);
 }
 .login-logo-box img { max-height: 96px !important; }
 
@@ -41,49 +78,60 @@
 .vhp-side {
   position: relative; box-sizing: border-box; height: 100%; min-height: 460px; padding: 2.75rem 2.5rem 2rem;
   display: flex; flex-direction: column; color: #fff;
-  background: linear-gradient(160deg, #04466b 0%, #0b5a86 55%, #5a7999 100%);
+  background:
+    var(--vhp-network) no-repeat right -110px bottom -90px / 380px 380px,
+    radial-gradient(120% 55% at 100% 0%, rgba(79, 179, 232, .2), transparent 60%),
+    linear-gradient(180deg, #04466b 0%, #033a59 55%, #022d46 100%);
 }
-.vhp-side::before, .vhp-side::after {
-  content: ""; position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .12); pointer-events: none;
+.dark .vhp-side {
+  background:
+    var(--vhp-network) no-repeat right -110px bottom -90px / 380px 380px,
+    radial-gradient(140% 55% at 0% 0%, rgba(4, 70, 107, .65), transparent 65%),
+    linear-gradient(180deg, #06121c 0%, #050c13 100%);
+  border-right: 1px solid rgba(90, 180, 229, .12);
 }
-.vhp-side::before { width: 420px; height: 420px; right: -190px; bottom: -170px; }
-.vhp-side::after { width: 260px; height: 260px; right: -90px; bottom: -70px; background: rgba(255, 255, 255, .04); }
-.vhp-side img { width: 96px; height: 96px; margin: 0 0 1.75rem; }
-.vhp-side h1 { margin: 0 0 .75rem; font-size: 1.9rem; line-height: 1.2; font-weight: 700; color: #fff; }
-.vhp-side p { margin: 0; font-size: .95rem; line-height: 1.55; color: rgba(255, 255, 255, .85); max-width: 20rem; }
+.vhp-side img { width: 88px; height: 88px; margin: 0 0 1.75rem; }
 .vhp-side .vhp-side-org {
-  margin-top: auto; padding-top: 2rem; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase;
-  color: rgba(255, 255, 255, .7);
+  margin: 0 0 .4rem; font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #7fcbf2;
+}
+.vhp-side h1 { margin: 0 0 .9rem; font-size: 2.1rem; line-height: 1.15; font-weight: 300; color: #fff; }
+.vhp-side p { margin: 0; font-size: .95rem; line-height: 1.6; color: rgba(255, 255, 255, .8); max-width: 21rem; }
+.vhp-side .vhp-side-foot {
+  margin-top: auto; padding-top: 2rem; font-size: .75rem; letter-spacing: .04em; color: rgba(255, 255, 255, .55);
 }
 
-/* Form controls */
-.login-form label { color: #04466b !important; font-weight: 600 !important; }
+/* Form controls (colours come from the variables above; these set the shape and the Voror button) */
+.login-form label { font-weight: 700 !important; }
 .login-form input:not([type="checkbox"]):not([type="radio"]) {
-  border-radius: 6px !important; border-color: #c5d3e0 !important; background: #fff !important; color: #04466b !important;
+  min-height: 2.6rem; border-radius: 6px !important; border-color: hsl(var(--input)) !important;
+  background: hsl(var(--card)) !important; color: hsl(var(--foreground)) !important;
 }
+.dark .login-form input:not([type="checkbox"]):not([type="radio"]) { background: hsl(var(--background)) !important; }
 .login-form input:not([type="checkbox"]):not([type="radio"]):focus,
 .login-form input:not([type="checkbox"]):not([type="radio"]):focus-visible {
-  outline: none !important; border-color: #5a7999 !important; box-shadow: 0 0 0 3px rgba(90, 121, 153, .28) !important;
+  outline: none !important; border-color: hsl(var(--ring)) !important; box-shadow: 0 0 0 3px var(--vhp-focus) !important;
 }
 .login-form button.login-button {
   min-height: 2.75rem !important; border-radius: 6px !important; border: 0 !important;
-  background: #04466b !important; color: #fff !important; font-weight: 600 !important; letter-spacing: .01em;
+  background: var(--vhp-button) !important; color: var(--vhp-button-text) !important;
+  font-weight: 700 !important; letter-spacing: .02em;
 }
-.login-form button.login-button:hover { background: #5a7999 !important; }
-.login-form button.login-button:focus-visible { box-shadow: 0 0 0 3px rgba(90, 121, 153, .4) !important; }
-.login-forget-password a, .login-signup-link a { color: #04466b !important; }
-.login-forget-password a:hover, .login-signup-link a:hover { color: #5a7999 !important; }
-.login-form button[role="checkbox"][data-state="checked"] { background: #04466b !important; border-color: #04466b !important; }
+.login-form button.login-button:hover { background: var(--vhp-button-hover) !important; }
+.login-form button.login-button:focus-visible { box-shadow: 0 0 0 3px var(--vhp-focus) !important; }
+.login-forget-password a, .login-signup-link a { color: var(--vhp-link) !important; }
+.login-forget-password a:hover, .login-signup-link a:hover { text-decoration: underline; }
+.login-form button[role="checkbox"][data-state="checked"] {
+  background: var(--vhp-button) !important; border-color: var(--vhp-button) !important; color: var(--vhp-button-text) !important;
+}
 
-#footer { color: #5a7999 !important; }
-.dark #footer { color: #9fb4c8 !important; }
+#footer { color: hsl(var(--muted-foreground)) !important; font-size: .8rem; letter-spacing: .03em; }
 
-/* Phones: Casdoor drops the card ("bleed"), so drop the band too and keep the page white */
+/* Phones: Casdoor drops the card ("bleed"), so drop the band too: the form alone on the card colour */
 @media (max-width: 639.98px) {
-  .login-background, .dark .login-background { background: #fff !important; }
+  .login-background, .dark .login-background { background: hsl(var(--card)) !important; }
   .login-content { padding-top: .5rem !important; }
   .login-content .login-panel { box-shadow: none !important; border-radius: 0 !important; }
   .login-form { padding: 1rem 1.25rem 1.5rem !important; }
-  .login-topbar button, .login-topbar [role="combobox"] { color: #5a7999 !important; }
+  .login-topbar button, .login-topbar [role="combobox"] { color: hsl(var(--muted-foreground)) !important; }
 }
 </style>

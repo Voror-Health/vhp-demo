@@ -29,6 +29,15 @@ management.ssl.cacertfile = /etc/rabbitmq/tls/ca.crt
 management.ssl.certfile = /etc/rabbitmq/tls/server.crt
 management.ssl.keyfile = /etc/rabbitmq/tls/server.key
 EOF
+# No delivery acknowledgement timeout. A queue reader acks a message only when its pipeline has finished, and an EMIS
+# bulk can take longer than RabbitMQ's default 30 minutes (the 8.1 bulk took 42 minutes on 2026-12-04). On timeout
+# RabbitMQ closes the channel and requeues the message; the reader keeps running but consumes nothing more, and its
+# late ack fails with "PRECONDITION_FAILED - delivery acknowledgement on channel 1 timed out". rabbitmq.conf cannot
+# say "no timeout", so it is set to undefined here.
+cat > /etc/rabbitmq/advanced.config <<'EOF'
+[{rabbit, [{consumer_timeout, undefined}]}].
+EOF
+chown rabbitmq:rabbitmq /etc/rabbitmq/advanced.config
 rabbitmq-plugins enable --quiet rabbitmq_management
 systemctl enable rabbitmq-server >/dev/null 2>&1 || true
 systemctl restart rabbitmq-server

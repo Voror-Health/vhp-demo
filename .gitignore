@@ -8,6 +8,9 @@ Dev-Populate.sql
 # Local settings: copies of the *.example files, edited for one box.
 test-system.env
 reset.env
+vhp-demo-2026-12-03.tar.gz
+vhp-demo-2026-12-02.tar.gz
+vhp-demo.tar.gz
 
 # Casdoor exports (tools/casdoor-export.sh): client secrets and user details.
 casdoor-export*.json

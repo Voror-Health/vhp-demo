@@ -10,7 +10,12 @@ Group=vhp
 UMask=0002
 WorkingDirectory=/opt/queuereader
 EnvironmentFile=/etc/vhp/config-db.env
-ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xmx2g -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:+CrashOnOutOfMemoryError -XX:-OmitStackTraceInFastThrow -jar /opt/queuereader/queuereader.jar %i
+# Max heap. 512m suits the protocol and subscriber readers; install.sh (phase apps) gives inbound readers (config id
+# starting "inbound", any case) 2g, since they may handle large files, and transform readers ("transform") 1g, in the
+# drop-in vhp-queuereader@<config>.service.d/heap.conf. To change one reader: systemctl edit vhp-queuereader@<config>, add [Service] and
+# Environment=QR_HEAP=1g (override.conf sorts after heap.conf, so it wins), then restart it.
+Environment=QR_HEAP=512m
+ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xmx${QR_HEAP} -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:+CrashOnOutOfMemoryError -XX:-OmitStackTraceInFastThrow -jar /opt/queuereader/queuereader.jar %i
 Restart=on-failure
 RestartSec=30
 # When the reader gives up on an exchange it calls System.exit(1024), which the OS reports as status 0 (1024 & 0xFF),

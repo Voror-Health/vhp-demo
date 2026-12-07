@@ -174,6 +174,10 @@ sudo systemctl start tomcat
 
 **3. Keys.** In the DDS UI (`https://<host>/vhp-dds-ui/`, as a `vhp_ui_admin` user) open the SFTP Reader page, edit the
 feed `test-emis`, and replace the PGP sender public key, recipient public key, recipient private key and its password.
+Leave **Hostname** blank: that is what makes the reader read `/opt/sftpreader/sftp` as a local folder. A feed with a
+hostname tries a real SFTP server, and with no real client key it stops with JSch "invalid privatekey". (Before
+2026-12-03 the DDS UI insisted on a hostname; if you set up a feed that way, edit it and clear the hostname, or blank
+`hostname` in `sftpreader.configuration_sftp`.)
 Then `sudo systemctl restart tomcat`: the reader only reads its settings when it starts.
 
 **4. The practice.** See which organisation the set is for:
@@ -189,7 +193,7 @@ sudo grep -i '<that OrganisationGuid>' "$D"/*Admin_Organisation_*.csv      # its
 If its ODS code isn't EMIS99, the rest of the pipeline needs to know the practice, as it does EMIS99:
 - DDS UI, Services: a service with that ODS code, the same system (`EMIS`) and the publisher configuration `publisher_a`;
 - DataSteward: the organisation with that ODS code, added as a publisher to the DPA and to the distribution project
-  that EMIS99 is in. Without the DPA the reader logs "Skipping posting to Messaging API because no DPA exists".
+  that EMIS99 is in. Without the DPA the reader logs "Skipping posting to Messaging API because no DPA exists for organisation '<ODS code>' ...", naming the organisation it looked up.
 
 Restart the apps so they see it: `sudo systemctl restart tomcat 'vhp-queuereader@*'`.
 

@@ -131,6 +131,27 @@ for unit in $(systemctl list-units --all --plain --no-legend 'vhp-queuereader@*'
     q=${unit#vhp-queuereader@}; q=${q%.service}
     [[ " $QUEUE_READERS " == *" $q "* ]] || { systemctl disable --now "$unit" >/dev/null 2>&1 || true; log "  stopped $unit (no config row)"; }
 done
+# Heap: the unit's default is 512m (protocol, subscriber). By config id (any case): inbound* get 2g for large files,
+# transform* 1g.
+for q in $QUEUE_READERS; do
+    d=/etc/systemd/system/vhp-queuereader@$q.service.d
+    case "${q,,}" in
+        inbound*)   heap=2g ;;
+        transform*) heap=1g ;;
+        *)          heap= ;;
+    esac
+    if [ -n "$heap" ]; then
+        install -d -m 0755 "$d"
+        cat > "$d/heap.conf" <<EOF
+# Written by vhp-demo/install.sh (phase apps).
+[Service]
+Environment=QR_HEAP=$heap
+EOF
+    else
+        rm -f "$d/heap.conf"
+    fi
+done
+systemctl daemon-reload
 for q in $QUEUE_READERS; do
     systemctl enable "vhp-queuereader@$q" >/dev/null 2>&1
     systemctl restart "vhp-queuereader@$q"

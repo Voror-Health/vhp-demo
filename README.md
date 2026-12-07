@@ -14,7 +14,7 @@ full reference.
 | Tomcat `11.0.27` | apache.org tarball, checksum-pinned | `/opt/tomcat`, `127.0.0.1:8080` |
 | nginx | TLS with a certificate from a local test CA | `https://<host>/` (demo panel and apps), `:8443` (Casdoor) |
 | VHP webapps | from the pinned GitHub releases | `/vhp-datasteward`, `/vhp-api`, `/vhp-dds-ui`, `/vhp-information-model`, `/vhp-sftpreader/EMIS99` |
-| Queue readers | one systemd unit per queue (`vhp-queuereader@inbound` / `protocol` / `transform` / `subscriber`) | `/opt/queuereader` |
+| Queue readers | one systemd unit per queue (`vhp-queuereader@inbound` / `protocol` / `transform` / `subscriber`); max heap 2g for inbound readers, 1g for transform, 512m for protocol and subscriber | `/opt/queuereader` |
 
 It then configures one test organisation, **EMIS99**, from an SFTP Reader drop folder through to the Compass
 subscriber database `demo_compass`. [SAMPLE-RUN.md](SAMPLE-RUN.md) takes a set of sample files through it.
@@ -196,16 +196,17 @@ with a new id, and DataSteward's User Manager is keyed by that id). The file is 
 
 ### Casdoor sign-in page
 
-Casdoor's sign-in page has the VHP look rather than Casdoor's own: the DataSteward / Record Viewer navy `#04466b` and
-slate `#5a7999`, the Inter font, the VHP tree logo, a navy side panel ("Voror Health Platform") on wide screens, and the
-footer "Voror Health Platform · Voror Health Technologies Ltd" in place of "Powered by Casdoor". Phones get the form
-alone on white, with the navy logo above it.
+Casdoor's sign-in page has the VHP look rather than Casdoor's own: the Voror theme of the apps (navy `#04466b` and white,
+navy-black in dark mode, Lato, the VHP tree logo and network motif; `D:\VHP\voror\themes`), a navy
+side panel ("Voror Health Platform") on wide screens, and the footer "Voror Health Platform · Voror Health Technologies
+Ltd" in place of "Powered by Casdoor". Phones get the form alone, with the logo above it.
 
 - For a live Casdoor, use `vhp-datasteward/frontend/casdoor theme/` (same files, a standalone `casdoor-theme.py`
-  with `--org` / `--app`, and the deployment steps in its README). Keep the two copies the same.
+  with `--org` / `--app`, and the deployment steps in its README). Both are copies of `D:\VHP\voror\themes\casdoor`: change
+  the files there and run `D:\VHP\voror\themes\sync.sh`.
 - The files are in [templates/casdoor-brand/](templates/casdoor-brand/): `form.css` (Casdoor's `formCss` and
   `formCssMobile`), `side.html` (`formSideHtml`, shown with `formOffset` 4 from 1024 px up), `footer.html`
-  (`footerHtml`), the logos (navy, and white for the side panel and Casdoor's dark mode), `favicon.png` and Inter.
+  (`footerHtml`), the logos (navy, and white for the side panel and Casdoor's dark mode), `favicon.png` and the Lato font files.
   `{{BRAND_URL}}` in them becomes `$CASDOOR_URL/vhp-brand`.
 - Casdoor's `logo` and `favicon` columns only hold a 200-character URL, so the images and font are files: nginx serves
   `/var/www/vhp/vhp-brand/` at `/vhp-brand/` on Casdoor's port 8443 ([templates/nginx-vhp.conf](templates/nginx-vhp.conf)).
@@ -225,7 +226,8 @@ alone on white, with the navy logo above it.
   `pages/auth/LoginPage.tsx`). Check it after a Casdoor upgrade. Anything it no longer matches falls back to Casdoor's
   default look for that part; nothing stops working. Checked on the Docker box on 2026-12-02 (Casdoor v4.26.0, populate
   mode, 9 applications): sign-in at 1280 px in light and dark mode, sign-in on a phone, and the forgot-password page
-  (side panel and footer, no "Sign in" heading).
+  (side panel and footer, no "Sign in" heading). The Voror restyle (2026-12-07, Lato and the apps' colours, set through Casdoor's own colour
+  variables) is not yet checked on the box: run `sudo bash tools/casdoor-theme.sh` and look at the sign-in page.
 
 ### Casdoor from demo3
 
@@ -295,8 +297,10 @@ What phase `config` builds from the rows ([lib/populate.py](lib/populate.py) `pl
   ...) gets that user, with that password, and `ALL` on the database in the URL.
 - **RabbitMQ users:** each `rabbit` row's user, as an administrator.
 - **Queues:** each queue reader row's `<Queue>`, bound to the exchange before its last `-` with the key after it
-  (`VhpInbound-A` ← `VhpInbound`, key `A`), plus each exchange's `-DLE`/`-DLQ`. Messages that demo3's `routings`
-  send to keys with no queue here go to the DLQ.
+  (`VhpInbound-A` ← `VhpInbound`, key `A`), plus each exchange's `-DLE`/`-DLQ`. The file's `global` `routings`
+  row sends everything on each exchange to key `A` (one `.*` route per exchange), so the DDS UI lists only these
+  four queues. It used to hold demo3's live routing table (77 routes, keys `B`-`H`, `zzBulk-*`, `int_*`, `rsd_*`...),
+  whose queues don't exist on a demo box; don't paste it back. Messages sent to a key with no queue go to the DLQ.
 - **Folders:** the `storage` and `common_config` paths, each SFTP Reader configuration's `temp_directory` /
   `shared_storage_path`, its `remote_path` (the drop folder, `/opt/sftpreader/sftp`), and `kill_file_location`
   (where the queue readers keep their `.exit` files).
@@ -417,7 +421,7 @@ Not written (nothing in the EMIS99 → Compass path needs them): `logback` and `
 | `/opt/sftpreader/run.sh <instance> [<command> ...]` | the SFTP Reader as a stand-alone jar, as on demo3 ([templates/sftpreader](templates/sftpreader); `runEmis.sh` = `run.sh EMIS`). With a command, one of its utilities (`DecryptGpg`, `CheckForBulks`, ...). Without one it runs the reader, which it refuses while the instance's WAR runs in Tomcat (the feed would be read twice). Runs Java as `tomcat` |
 | `/opt/queuereader/kill.sh <config>`, `killAll.sh` | demo3's kill files: the reader finishes its message and stops; systemd leaves it stopped (`systemctl start vhp-queuereader@<config>` to start it). `killAll.sh` covers this box's readers (`QUEUE_READERS` in `/etc/vhp/layout.env`), not demo3's list |
 | `/opt/queuereader/restart.sh <config> [quiet\|loud]`, `restartAll.sh` | restart files: the reader stops after its message and systemd starts it again 30 seconds later (quiet and loud only differed in demo3's Slack alert) |
-| `/opt/queuereader/runQueueReader.sh <config> [heap]` | a reader in the foreground, by hand; refused while its unit runs |
+| `/opt/queuereader/runQueueReader.sh <config> [heap]` | a reader in the foreground, by hand; refused while its unit runs. The heap defaults to the unit's |
 | `/opt/queuereader/dumpRawDataForResourceId.sh`, `dumpRawDataForSubscriberId.sh` | demo3's utilities: the raw source data behind a FHIR resource or a subscriber row |
 | `/opt/queuereader/runSubscriberFullLoad.sh <service id> [subscriber...]` | `SubscriberFullLoad`: queues a service's whole record for the subscribers (default `demo_compass`). demo3's copy passed arguments the reader doesn't accept |
 | `/opt/queuereader/tidyFiles.sh` | deletes heap dumps and JVM crash logs in `/opt/queuereader` (demo3's `tidyFiles.sh` + `crashcleanup.sh`) |
@@ -474,7 +478,8 @@ that takes a while. Leave them out of `RESET_DATABASES` if runs don't write to t
 | a phase fails | re-run it alone: `sudo -E ./install.sh --only <phase>` |
 | Casdoor | `journalctl -u casdoor`, `/opt/vhp/casdoor/current/logs/casdoor.log` |
 | webapps | `/opt/tomcat/logs/catalina.out` (start-up errors name the missing config row) |
-| queue readers | `journalctl -u vhp-queuereader@<queue>`; a reader that stops with "exited, status=0/SUCCESS" either found a kill file (`kill.sh`) or gave up on an exchange after all its attempts (it calls `System.exit(1024)`, which Linux reports as 0); `/opt/queuereader/kill/<queue>.exit` holds the real code (0 or 1024). It is not restarted |
+| queue readers | heap: readers whose config id starts with `inbound` (any case) get `-Xmx2g` and `transform` `-Xmx1g` (drop-in `/etc/systemd/system/vhp-queuereader@<config>.service.d/heap.conf`), the others the unit's 512m. A reader that runs out restarts (`CrashOnOutOfMemoryError`); raise it with `systemctl edit vhp-queuereader@<config>` → `[Service]` `Environment=QR_HEAP=1g`, then restart it. Logs: `journalctl -u vhp-queuereader@<queue>`; a reader that stops with "exited, status=0/SUCCESS" either found a kill file (`kill.sh`) or gave up on an exchange after all its attempts (it calls `System.exit(1024)`, which Linux reports as 0); `/opt/queuereader/kill/<queue>.exit` holds the real code (0 or 1024). It is not restarted |
+| a queue stops draining, and the reader's journal shows `PRECONDITION_FAILED - delivery acknowledgement on channel 1 timed out` | RabbitMQ's consumer timeout (30 minutes by default) closed the reader's channel while a long exchange (an EMIS bulk) was being processed: the message went back on the queue and the reader, still running, consumes nothing more. Phase `rabbitmq` turns the timeout off (`/etc/rabbitmq/advanced.config`: `[{rabbit, [{consumer_timeout, undefined}]}].`); on a box installed before 2026-12-04, write that file, `systemctl restart rabbitmq-server`, then restart the readers. The requeued exchange is processed again |
 | 401/403 between apps | `./install.sh --only verify` shows which service token lacks which role |
 | the deployment guide's failure table | `docs/Voror Health Platform Deployment Guide.docx`, "Known failure signatures" |
 
